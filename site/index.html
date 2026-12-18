@@ -5,145 +5,431 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ClipMaker: turn long videos into shorts, free for Windows</title>
   <meta name="description" content="ClipMaker is a free Windows app that finds the best moments in a long video and turns them into vertical, captioned shorts for YouTube Shorts, TikTok, Reels and Facebook.">
+  <meta name="theme-color" content="#111318">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ClipMaker">
   <meta property="og:title" content="ClipMaker: long videos into shorts, free for Windows">
   <meta property="og:description" content="Drop in a video, get ranked, captioned vertical clips. Runs on your own PC, no account and no upload.">
   <meta property="og:image" content="/icon.png">
   <link rel="icon" href="/icon.png">
   <link rel="stylesheet" href="/styles.css">
+  <script>document.documentElement.className = "js";</script>
+  <script src="/site.js" defer></script>
 </head>
 <body>
   <!--
-    The download link lives in one place: DOWNLOAD_URL below.
+    The download link lives in one place per button: every element with data-download.
     It points at the newest GitHub Release, so it never needs changing when you ship a new version.
-    If the installer is published to another repository, change the owner/repo part here.
+    If the installer is published to another repository, change the owner/repo part on each of them.
   -->
-  <header class="nav">
-    <a class="brand" href="/"><img src="/icon.png" alt="" width="28" height="28"> ClipMaker</a>
-    <nav>
-      <a href="#features">Features</a>
-      <a href="#requirements">Requirements</a>
-      <a href="#faq">FAQ</a>
-      <a class="btn btn-small" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">Download</a>
-    </nav>
+
+  <!-- Line icons, drawn once and reused with <use href="#i-name">. -->
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+      <symbol id="i-windows" viewBox="0 0 24 24"><path d="M4 5.5 11 4.5v7H4z"/><path d="M13 4.2 20 3v8.5h-7z"/><path d="M4 12.5h7v7l-7-1z"/><path d="M13 12.5h7V21l-7-1.2z"/></symbol>
+      <symbol id="i-free" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.6-5"/></symbol>
+      <symbol id="i-pc" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8"/><path d="M12 16v4"/></symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="m6 6 2.5 2.5"/><path d="m15.5 15.5 2.5 2.5"/><path d="m6 18 2.5-2.5"/><path d="m15.5 8.5 2.5-2.5"/></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 4.4-2.6"/><path d="M14.6 10.3A10 10 0 0 1 19 12.9"/><path d="M2 9.3a15 15 0 0 1 4.2-2.7"/><path d="M11 5.1A15 15 0 0 1 22 9.3"/><circle cx="12" cy="20" r=".6"/></symbol>
+      <symbol id="i-face" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="12" cy="10.5" r="2.5"/><path d="M8 17a4.5 4.5 0 0 1 8 0"/></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><rect x="7.5" y="3" width="9" height="18" rx="1.5"/><path d="M3 8v8"/><path d="M21 8v8"/></symbol>
+      <symbol id="i-captions" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M7 14h4"/><path d="M13 14h4"/><path d="M7 10.5h10"/></symbol>
+      <symbol id="i-presets" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><path d="M14 17h6"/><path d="M17 14v6"/></symbol>
+      <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16"/><path d="M4 10h10"/><path d="M4 14h16"/><path d="M4 18h7"/><path d="m15 16 5 5"/><path d="m20 16-5 5"/></symbol>
+      <symbol id="i-score" viewBox="0 0 24 24"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M3 20h18"/><path d="M20 20v-4"/></symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.2 7.3 20 17"/><path d="M8.2 16.7 20 7"/></symbol>
+      <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+      <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M7 4v16"/><path d="M17 4v16"/><path d="M3 9h4"/><path d="M3 15h4"/><path d="M17 9h4"/><path d="M17 15h4"/></symbol>
+      <symbol id="i-srt" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M8.5 13h7"/><path d="M8.5 17h4"/></symbol>
+      <symbol id="i-xml" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 5-3 14"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="M21 3 14.5 21l-4.5-7-7-4.5z"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.2 7.5 9.5 4.4-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9"/><path d="m16.5 6.5 2.5 2.5"/><path d="m14 9 2 2"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+      <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4"/><path d="M15 2v4"/><path d="M9 18v4"/><path d="M15 18v4"/><path d="M2 9h4"/><path d="M2 15h4"/><path d="M18 9h4"/><path d="M18 15h4"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12"/><path d="M18 6 6 18"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav" id="top">
+    <div class="nav-inner">
+      <a class="brand" href="/"><img src="/icon.png" alt="" width="28" height="28"> ClipMaker</a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">
+        <svg class="icon icon-open" aria-hidden="true"><use href="#i-menu"/></svg>
+        <svg class="icon icon-close" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+      <nav id="nav-menu" class="nav-menu" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#requirements">Requirements</a>
+        <a href="#faq">FAQ</a>
+        <a class="btn btn-small" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download
+        </a>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <section class="hero">
-      <div class="hero-text">
-        <p class="eyebrow">Free for Windows</p>
-        <h1>Turn one long video into a week of shorts.</h1>
-        <p class="lead">ClipMaker finds the best moments in a talk, sermon, podcast or stream, cuts them to vertical 9:16,
-          adds captions and a hook, and ranks every clip so you post the strongest ones first.</p>
-        <div class="cta">
-          <a class="btn" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-            Download for Windows
-          </a>
-          <span class="cta-note">Windows 10 or 11, 64-bit. Free, no account.</span>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap">
+        <div class="hero-text">
+          <p class="eyebrow">ClipMaker for Windows</p>
+          <h1 id="hero-title">Your videos. Your edits. Your content.</h1>
+          <p class="subhead">One desktop workspace for short-form video.</p>
+          <p class="lead">Discover engaging moments, edit clips, create captions and export vertical videos directly from your Windows computer.
+            Drop in a talk, sermon, podcast or stream and ClipMaker cuts it to 9:16, captions it and ranks every clip so you post the strongest ones first.</p>
+          <div class="cta">
+            <a class="btn" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows
+            </a>
+            <a class="btn btn-secondary" href="#features">Explore features</a>
+          </div>
+          <ul class="facts" aria-label="At a glance">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-windows"/></svg>Windows 10 or 11, 64-bit</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-free"/></svg>Free, no account</li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-pc"/></svg>Processes video on your PC</li>
+          </ul>
+        </div>
+
+        <!--
+          SCREENSHOT: replace the placeholder <div class="shot-ph">…</div> below with
+          <img src="/screenshots/hero.png" alt="ClipMaker showing a finished project with its ranked clips" width="1600" height="1000">
+        -->
+        <figure class="window hero-shot">
+          <div class="window-bar" aria-hidden="true"><span class="window-title"><img src="/icon.png" alt="" width="14" height="14">ClipMaker</span><span class="window-ctl"><i></i><i></i><i></i></span></div>
+          <div class="shot-ph" role="img" aria-label="Placeholder for a screenshot of the ClipMaker Results screen">
+            <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+            <strong>Screenshot coming: Results screen</strong>
+            <span>A finished project with its ranked clips</span>
+            <code>screenshots/hero.png</code>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="product" class="showcase" aria-labelledby="product-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">The app</p>
+          <h2 id="product-title">From a long video to finished shorts, in one window</h2>
+          <p class="section-lead">Four screens do the work. Each one is part of the app you download.</p>
+        </header>
+
+        <div class="stage">
+          <div class="stage-text">
+            <p class="stage-num">01</p>
+            <h3>New project</h3>
+            <p>Drop a video onto Home, then set up the clipping before it runs: an optional prompt for the moments you want, genre,
+              clip length and how many clips, aspect ratio, layout, brand kit and spoken language. Save the settings as a recipe to reuse them.</p>
+          </div>
+          <!-- SCREENSHOT: <img src="/screenshots/new-project.png" alt="Setting up a new project in ClipMaker" width="1600" height="1000"> -->
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><span class="window-title">New project</span><span class="window-ctl"><i></i><i></i><i></i></span></div>
+            <div class="shot-ph" role="img" aria-label="Placeholder for a screenshot of the New project screen">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <strong>Screenshot coming: New project</strong>
+              <span>The video added, with the clipping settings</span>
+              <code>screenshots/new-project.png</code>
+            </div>
+          </figure>
+        </div>
+
+        <div class="stage">
+          <div class="stage-text">
+            <p class="stage-num">02</p>
+            <h3>Clip discovery</h3>
+            <p>ClipMaker transcribes the video and returns its clips ranked by a score from 0 to 99, broken down into Hook, Flow, Value and Trend.
+              Like or dislike clips, select the ones you want, re-prompt the video, or open the full transcript.</p>
+          </div>
+          <!-- SCREENSHOT: <img src="/screenshots/clips.png" alt="Ranked clips with their scores in ClipMaker" width="1600" height="1000"> -->
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><span class="window-title">Clips</span><span class="window-ctl"><i></i><i></i><i></i></span></div>
+            <div class="shot-ph" role="img" aria-label="Placeholder for a screenshot of a clip's details and score">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <strong>Screenshot coming: Clip discovery</strong>
+              <span>One clip open, showing its score breakdown</span>
+              <code>screenshots/clips.png</code>
+            </div>
+          </figure>
+        </div>
+
+        <div class="stage">
+          <div class="stage-text">
+            <p class="stage-num">03</p>
+            <h3>Caption editing</h3>
+            <p>The editor puts the transcript beside the vertical preview. Click words to cut or keep them, nudge the start and end,
+              pick a caption preset or set the font, colours, size and position, and write the hook title.</p>
+          </div>
+          <!-- SCREENSHOT: <img src="/screenshots/editor.png" alt="The ClipMaker editor with transcript, captions and preview" width="1600" height="1000"> -->
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><span class="window-title">Editor</span><span class="window-ctl"><i></i><i></i><i></i></span></div>
+            <div class="shot-ph" role="img" aria-label="Placeholder for a screenshot of the ClipMaker editor">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <strong>Screenshot coming: Editor</strong>
+              <span>Transcript, Captions tab and the vertical preview</span>
+              <code>screenshots/editor.png</code>
+            </div>
+          </figure>
+        </div>
+
+        <div class="stage">
+          <div class="stage-text">
+            <p class="stage-num">04</p>
+            <h3>Export</h3>
+            <p>Choose 1080p, 4K UHD or the source's native resolution, pick the folder to save to, and add SRT subtitles or a
+              Premiere Pro / DaVinci XML of the cut if you want to finish it in your editor.</p>
+          </div>
+          <!-- SCREENSHOT: <img src="/screenshots/export.png" alt="The ClipMaker export dialog" width="1600" height="1000"> -->
+          <figure class="window">
+            <div class="window-bar" aria-hidden="true"><span class="window-title">Export</span><span class="window-ctl"><i></i><i></i><i></i></span></div>
+            <div class="shot-ph" role="img" aria-label="Placeholder for a screenshot of the export dialog">
+              <svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>
+              <strong>Screenshot coming: Export</strong>
+              <span>Quality, save folder, SRT and XML options</span>
+              <code>screenshots/export.png</code>
+            </div>
+          </figure>
         </div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="phone p1"><span class="cap">"This changed <b>everything</b>"</span><span class="score">94</span></div>
-        <div class="phone p2"><span class="cap">"Here's the <b>secret</b>"</span><span class="score">88</span></div>
-        <div class="phone p3"><span class="cap">"Nobody tells you <b>this</b>"</span><span class="score">81</span></div>
+    </section>
+
+    <section id="features" class="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">What it does</h2>
+          <p class="section-lead">Everything here ships in the free download.</p>
+        </header>
+        <div class="feature-grid">
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>
+            <h3>AI-assisted clip discovery</h3>
+            <p>It transcribes the video, then picks the clips with the strongest hook, flow and value, using Claude, OpenAI or a local Ollama model.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-offline"/></svg>
+            <h3>Offline clip selection</h3>
+            <p>The built-in offline picker chooses clips with no API key and no AI provider at all.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-face"/></svg>
+            <h3>Face tracking</h3>
+            <p>Keeps the speaker in shot when a wide video is cropped to vertical.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>
+            <h3>Vertical video cropping</h3>
+            <p>9:16 by default, with 1:1 and 16:9 too. Switch between Fill, Split and Fit, or frame it by hand.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg>
+            <h3>Automatic captions</h3>
+            <p>Word-by-word captions, plus a hook title for the first few seconds.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-presets"/></svg>
+            <h3>Caption presets</h3>
+            <p>Start from a preset, then change the font, colours, size, position and words per line.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>
+            <h3>Transcript-based editing</h3>
+            <p>Click words to cut or keep them. Nudge the start and end, and change the layout.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-score"/></svg>
+            <h3>Clip scoring</h3>
+            <p>Every clip gets a virality score from 0 to 99, broken down into Hook, Flow, Value and Trend, so you know where to start.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-scissors"/></svg>
+            <h3>Filler-word removal</h3>
+            <p>Cut filler words like um, uh and erm, and long pauses, in one click.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-music"/></svg>
+            <h3>Music and branding</h3>
+            <p>Add background music and your brand kit to every clip.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-film"/></svg>
+            <h3>1080p and 4K exports</h3>
+            <p>Export in 1080p, 4K UHD or native resolution, using your graphics card when it can.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-srt"/></svg>
+            <h3>SRT exports</h3>
+            <p>Save subtitles as an .srt file next to each clip.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-xml"/></svg>
+            <h3>Premiere and DaVinci XML</h3>
+            <p>Save an XML of the cut to finish it on the original footage in Premiere Pro or DaVinci Resolve.</p>
+          </article>
+          <article class="feature">
+            <svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>
+            <h3>Post or schedule</h3>
+            <p>Post or schedule to YouTube Shorts, TikTok, Instagram Reels and Facebook Reels.</p>
+          </article>
+        </div>
       </div>
     </section>
 
-    <section id="features" class="features">
-      <h2>What it does</h2>
-      <div class="grid">
-        <article>
-          <h3>Finds the moments</h3>
-          <p>It transcribes the video, then picks the clips with the strongest hook, flow and value. Use Claude, OpenAI or a local
-            Ollama model, or the built-in offline picker with no key at all.</p>
-        </article>
-        <article>
-          <h3>Frames the speaker</h3>
-          <p>Face tracking keeps the person in shot when the video is cropped to vertical. Switch between Fill, Split and Fit, or frame it by hand.</p>
-        </article>
-        <article>
-          <h3>Captions that pop</h3>
-          <p>Word-by-word captions with presets, plus a hook title. Cut filler words and long pauses in one click.</p>
-        </article>
-        <article>
-          <h3>Ranked for you</h3>
-          <p>Every clip gets a virality score from 0 to 99, broken down into Hook, Flow, Value and Trend, so you know where to start.</p>
-        </article>
-        <article>
-          <h3>Edit by transcript</h3>
-          <p>Click words to cut or keep them. Nudge the start and end, change the layout, add music and your brand kit.</p>
-        </article>
-        <article>
-          <h3>Export or post</h3>
-          <p>Export in 1080p or 4K UHD, with SRT and Premiere or DaVinci XML. Post or schedule to YouTube Shorts, TikTok, Instagram Reels and Facebook Reels.</p>
-        </article>
+    <section id="how-it-works" class="how" aria-labelledby="how-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">How it works</p>
+          <h2 id="how-title">Four steps from video to shorts</h2>
+        </header>
+        <ol class="steps">
+          <li>
+            <span class="step-num">01</span>
+            <h3>Import your video</h3>
+            <p>Drop a video onto Home. You can load your own SRT subtitles to skip transcription.</p>
+          </li>
+          <li>
+            <span class="step-num">02</span>
+            <h3>Discover and select clips</h3>
+            <p>ClipMaker finds the moments and ranks them. Keep the ones you like.</p>
+          </li>
+          <li>
+            <span class="step-num">03</span>
+            <h3>Edit captions and framing</h3>
+            <p>Trim by transcript, style the captions and check the speaker is in frame.</p>
+          </li>
+          <li>
+            <span class="step-num">04</span>
+            <h3>Export your finished videos</h3>
+            <p>Save them in 1080p or 4K, or post and schedule them from the app.</p>
+          </li>
+        </ol>
       </div>
     </section>
 
-    <section class="shots">
-      <h2>See it</h2>
-      <div class="shot-row">
-        <figure class="shot"><div class="shot-ph">Results screen</div><figcaption>Clips ranked by score</figcaption></figure>
-        <figure class="shot"><div class="shot-ph">Editor</div><figcaption>Edit by transcript, style captions</figcaption></figure>
-        <figure class="shot"><div class="shot-ph">Export</div><figcaption>1080p, 4K UHD or native</figcaption></figure>
+    <section id="privacy" class="privacy" aria-labelledby="privacy-title">
+      <div class="wrap privacy-inner">
+        <div class="privacy-head">
+          <svg class="icon icon-lg" aria-hidden="true"><use href="#i-shield"/></svg>
+          <h2 id="privacy-title">Your videos stay on your PC</h2>
+          <p>ClipMaker runs on your own computer. Videos are never uploaded anywhere to be cut, and files stay where they are.</p>
+        </div>
+        <ul class="privacy-list">
+          <li>
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+            <div><h3>Video files remain on your PC</h3><p>Cutting, reframing, captioning and exporting all happen on your machine.</p></div>
+          </li>
+          <li>
+            <svg class="icon" aria-hidden="true"><use href="#i-chip"/></svg>
+            <div><h3>An AI provider is optional</h3><p>The offline picker needs no provider. A local Ollama model is another option that costs nothing.</p></div>
+          </li>
+          <li>
+            <svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>
+            <div><h3>Only the transcript is shared, and only if you choose</h3><p>If you pick an AI provider such as Claude or OpenAI, the transcript text goes to that provider. The video doesn't.</p></div>
+          </li>
+          <li>
+            <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>
+            <div><h3>Keys stored by Windows</h3><p>Your API keys and social sign-ins are kept in Windows Credential Manager.</p></div>
+          </li>
+          <li>
+            <svg class="icon" aria-hidden="true"><use href="#i-offline"/></svg>
+            <div><h3>Works offline</h3><p>Cutting and exporting work without an internet connection. Posting sends a finished clip to the platform you pick.</p></div>
+          </li>
+        </ul>
       </div>
     </section>
 
-    <section class="private">
-      <h2>Your videos stay on your PC</h2>
-      <p>ClipMaker runs on your own computer. Videos are never uploaded anywhere to be cut, and files stay where they are.
-        Only the transcript text goes to an AI provider, and only if you choose one. Your API keys and social sign-ins are kept in
-        Windows Credential Manager.</p>
+    <section id="requirements" class="reqs" aria-labelledby="reqs-title">
+      <div class="wrap">
+        <header class="section-head">
+          <p class="eyebrow">Requirements</p>
+          <h2 id="reqs-title">System requirements</h2>
+        </header>
+        <dl class="spec">
+          <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+          <div><dt>Memory</dt><dd>8 GB RAM works. 16 GB is better for 4K videos.</dd></div>
+          <div><dt>Disk</dt><dd>About 1.5 GB for the app, plus about 500 MB for the speech model it downloads the first time you transcribe</dd></div>
+          <div><dt>Graphics</dt><dd>Any. Exports use your AMD (AMF), NVIDIA (NVENC) or Intel (Quick Sync) graphics card when it can, and fall back to the CPU when it can't.
+            4K portrait exports that a card can't do in H.264 switch to HEVC on the card, then to the CPU.</dd></div>
+          <div><dt>Included</dt><dd>Everything it needs: Python, FFmpeg and the face detector are inside the installer. Nothing else to install.</dd></div>
+          <div><dt>Internet</dt><dd>Needed once to download the speech model, and for AI picks and posting. Cutting and exporting work offline.</dd></div>
+        </dl>
+      </div>
     </section>
 
-    <section id="requirements" class="reqs">
-      <h2>Requirements</h2>
-      <dl>
-        <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
-        <div><dt>Memory</dt><dd>8 GB RAM works. 16 GB is better for 4K videos.</dd></div>
-        <div><dt>Disk</dt><dd>About 1.5 GB for the app, plus about 500 MB for the speech model it downloads the first time you transcribe</dd></div>
-        <div><dt>Graphics</dt><dd>Any. Exports use your AMD (AMF), NVIDIA (NVENC) or Intel (Quick Sync) graphics card when it can, and fall back to the CPU when it can't.
-          4K portrait exports that a card can't do in H.264 switch to HEVC on the card, then to the CPU.</dd></div>
-        <div><dt>Included</dt><dd>Everything it needs: Python, FFmpeg and the face detector are inside the installer. Nothing else to install.</dd></div>
-        <div><dt>Internet</dt><dd>Needed once to download the speech model, and for AI picks and posting. Cutting and exporting work offline.</dd></div>
-      </dl>
+    <section id="faq" class="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-inner">
+        <header class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 id="faq-title">Questions</h2>
+        </header>
+        <div class="faq-list">
+          <details>
+            <summary>Is it really free?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p>Yes. The app is free and runs on your own computer, so there is nothing to pay for. If you choose a paid AI provider such as Claude
+              or OpenAI, you use your own key and that provider bills you directly. The offline picker and a local Ollama model cost nothing.</p>
+          </details>
+          <details>
+            <summary>Windows says "Windows protected your PC". Is that safe?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p>That message shows for new apps that aren't signed with a paid certificate yet. Click <b>More info</b>, then <b>Run anyway</b>.
+              Only download ClipMaker from this page.</p>
+          </details>
+          <details>
+            <summary>Does it work on Mac or Linux?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p>Not yet. ClipMaker is Windows only for now.</p>
+          </details>
+          <details>
+            <summary>How long does it take?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p>It depends on the video and your PC. Transcription is usually the slowest part. You can skip it by loading your own SRT subtitles,
+              or pick a smaller speech model in Settings.</p>
+          </details>
+          <details>
+            <summary>Where are my projects saved?<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p>In <code>%APPDATA%\ClickMaker</code>. Uninstalling the app leaves them there, so reinstalling picks up where you left off.</p>
+          </details>
+        </div>
+      </div>
     </section>
 
-    <section id="faq" class="faq">
-      <h2>Questions</h2>
-      <details>
-        <summary>Is it really free?</summary>
-        <p>Yes. The app is free and runs on your own computer, so there is nothing to pay for. If you choose a paid AI provider such as Claude
-          or OpenAI, you use your own key and that provider bills you directly. The offline picker and a local Ollama model cost nothing.</p>
-      </details>
-      <details>
-        <summary>Windows says "Windows protected your PC". Is that safe?</summary>
-        <p>That message shows for new apps that aren't signed with a paid certificate yet. Click <b>More info</b>, then <b>Run anyway</b>.
-          Only download ClipMaker from this page.</p>
-      </details>
-      <details>
-        <summary>Does it work on Mac or Linux?</summary>
-        <p>Not yet. ClipMaker is Windows only for now.</p>
-      </details>
-      <details>
-        <summary>How long does it take?</summary>
-        <p>It depends on the video and your PC. Transcription is usually the slowest part. You can skip it by loading your own SRT subtitles,
-          or pick a smaller speech model in Settings.</p>
-      </details>
-      <details>
-        <summary>Where are my projects saved?</summary>
-        <p>In <code>%APPDATA%\ClickMaker</code>. Uninstalling the app leaves them there, so reinstalling picks up where you left off.</p>
-      </details>
-    </section>
-
-    <section class="bottom-cta">
-      <h2>Ready to make some shorts?</h2>
-      <a class="btn" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">Download for Windows</a>
+    <section id="download" class="download" aria-labelledby="download-title">
+      <div class="wrap">
+        <div class="download-card">
+          <img src="/icon.png" alt="" width="56" height="56">
+          <h2 id="download-title">Download ClipMaker</h2>
+          <p>Free for Windows 10 and 11, 64-bit. No account, no subscription.</p>
+          <a class="btn btn-large" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows
+          </a>
+          <p class="download-note">ClipMaker-Setup.exe, the latest release on GitHub. About 1.5 GB once installed.</p>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <p>ClipMaker &middot; Free Windows app &middot; Not affiliated with YouTube, TikTok, Instagram or Facebook.</p>
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <a class="brand" href="/"><img src="/icon.png" alt="" width="24" height="24"> ClipMaker</a>
+        <p>Free Windows app for turning long videos into vertical shorts.</p>
+      </div>
+      <nav class="footer-nav" aria-label="Footer">
+        <a href="#features">Features</a>
+        <a href="#how-it-works">How It Works</a>
+        <a href="#requirements">Requirements</a>
+        <a href="#faq">FAQ</a>
+        <a data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">Download</a>
+      </nav>
+      <div class="footer-legal">
+        <p>&copy; 2026 ClipMaker &middot; Free Windows app</p>
+        <p>Not affiliated with YouTube, TikTok, Instagram or Facebook.</p>
+      </div>
+    </div>
   </footer>
 </body>
 </html>
