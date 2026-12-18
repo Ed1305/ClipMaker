@@ -18,6 +18,8 @@ _detectors: dict = {}
 def _detector(w: int, h: int):
     import cv2
     yunet = config.DATA_DIR / "models" / "face_detection_yunet_2023mar.onnx"
+    if not yunet.exists():  # the installer ships a copy next to the engine
+        yunet = Path(__file__).resolve().parent.parent / "models" / yunet.name
     if yunet.exists() and hasattr(cv2, "FaceDetectorYN"):
         key = ("yunet", w, h)
         if key not in _detectors:

@@ -94,7 +94,22 @@ API keys and social tokens are stored in Windows Credential Manager, not in the 
 - **Whisper download failed**: it retries on first use, or run `engine\.venv\Scripts\python -m clickmaker.prefetch small`.
 - **A clip has the wrong framing**: in the Editor, open Layout → Manual framing, or switch to Fit.
 
-## Optional: build an installer
+## Installer and download page
 
-`cd app && npm run dist` makes an NSIS installer in `app\dist`. It bundles the engine folder, including its
-`.venv`, so the Python 3.12 that setup installed must stay installed on that PC.
+**Release a new version** (builds the installer for you, free):
+1. Push a version tag: `git tag v1.0.0` then `git push origin v1.0.0`.
+2. GitHub Actions (`.github/workflows/release.yml`) builds `ClipMaker-Setup.exe` on a Windows runner,
+   with portable Python, FFmpeg and the face detector inside, and attaches it to a GitHub Release.
+3. The download page links to `releases/latest/download/ClipMaker-Setup.exe`, so it always serves the newest one.
+
+To build without releasing, open **Actions → Windows installer → Run workflow** and download the installer from the run.
+
+**Build it on your own PC**: `powershell -ExecutionPolicy Bypass -File .\packaging\bundle-runtime.ps1`, then
+`cd app && npm run dist`. The installer lands in `app\dist`. If `engine\.venv` exists it is bundled and used
+first, and then that PC's Python 3.12 has to stay installed, so delete `.venv` first for an installer to share.
+
+**Download page**: a static page in `site/`. On Vercel, set the project's Root Directory to `site`
+(Settings → Build and Deployment). `site/vercel.json` does the rest; there's nothing to build.
+
+The installer isn't code-signed, so Windows SmartScreen shows "Windows protected your PC" until
+people click **More info → Run anyway**.
