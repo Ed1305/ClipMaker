@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipMaker: turn long videos into shorts, free for Windows</title>
+  <meta name="description" content="ClipMaker is a free Windows app that finds the best moments in a long video and turns them into vertical, captioned shorts for YouTube Shorts, TikTok, Reels and Facebook.">
+  <meta property="og:title" content="ClipMaker: long videos into shorts, free for Windows">
+  <meta property="og:description" content="Drop in a video, get ranked, captioned vertical clips. Runs on your own PC, no account and no upload.">
+  <meta property="og:image" content="/icon.png">
+  <link rel="icon" href="/icon.png">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <!--
+    The download link lives in one place: DOWNLOAD_URL below.
+    It points at the newest GitHub Release, so it never needs changing when you ship a new version.
+    If the installer is published to another repository, change the owner/repo part here.
+  -->
+  <header class="nav">
+    <a class="brand" href="/"><img src="/icon.png" alt="" width="28" height="28"> ClipMaker</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#requirements">Requirements</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-small" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">Download</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Free for Windows</p>
+        <h1>Turn one long video into a week of shorts.</h1>
+        <p class="lead">ClipMaker finds the best moments in a talk, sermon, podcast or stream, cuts them to vertical 9:16,
+          adds captions and a hook, and ranks every clip so you post the strongest ones first.</p>
+        <div class="cta">
+          <a class="btn" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Download for Windows
+          </a>
+          <span class="cta-note">Windows 10 or 11, 64-bit. Free, no account.</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="phone p1"><span class="cap">"This changed <b>everything</b>"</span><span class="score">94</span></div>
+        <div class="phone p2"><span class="cap">"Here's the <b>secret</b>"</span><span class="score">88</span></div>
+        <div class="phone p3"><span class="cap">"Nobody tells you <b>this</b>"</span><span class="score">81</span></div>
+      </div>
+    </section>
+
+    <section id="features" class="features">
+      <h2>What it does</h2>
+      <div class="grid">
+        <article>
+          <h3>Finds the moments</h3>
+          <p>It transcribes the video, then picks the clips with the strongest hook, flow and value. Use Claude, OpenAI or a local
+            Ollama model, or the built-in offline picker with no key at all.</p>
+        </article>
+        <article>
+          <h3>Frames the speaker</h3>
+          <p>Face tracking keeps the person in shot when the video is cropped to vertical. Switch between Fill, Split and Fit, or frame it by hand.</p>
+        </article>
+        <article>
+          <h3>Captions that pop</h3>
+          <p>Word-by-word captions with presets, plus a hook title. Cut filler words and long pauses in one click.</p>
+        </article>
+        <article>
+          <h3>Ranked for you</h3>
+          <p>Every clip gets a virality score from 0 to 99, broken down into Hook, Flow, Value and Trend, so you know where to start.</p>
+        </article>
+        <article>
+          <h3>Edit by transcript</h3>
+          <p>Click words to cut or keep them. Nudge the start and end, change the layout, add music and your brand kit.</p>
+        </article>
+        <article>
+          <h3>Export or post</h3>
+          <p>Export in 1080p or 4K UHD, with SRT and Premiere or DaVinci XML. Post or schedule to YouTube Shorts, TikTok, Instagram Reels and Facebook Reels.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="shots">
+      <h2>See it</h2>
+      <div class="shot-row">
+        <figure class="shot"><div class="shot-ph">Results screen</div><figcaption>Clips ranked by score</figcaption></figure>
+        <figure class="shot"><div class="shot-ph">Editor</div><figcaption>Edit by transcript, style captions</figcaption></figure>
+        <figure class="shot"><div class="shot-ph">Export</div><figcaption>1080p, 4K UHD or native</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="private">
+      <h2>Your videos stay on your PC</h2>
+      <p>ClipMaker runs on your own computer. Videos are never uploaded anywhere to be cut, and files stay where they are.
+        Only the transcript text goes to an AI provider, and only if you choose one. Your API keys and social sign-ins are kept in
+        Windows Credential Manager.</p>
+    </section>
+
+    <section id="requirements" class="reqs">
+      <h2>Requirements</h2>
+      <dl>
+        <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+        <div><dt>Memory</dt><dd>8 GB RAM works. 16 GB is better for 4K videos.</dd></div>
+        <div><dt>Disk</dt><dd>About 1.5 GB for the app, plus about 500 MB for the speech model it downloads the first time you transcribe</dd></div>
+        <div><dt>Graphics</dt><dd>Any. Exports use your AMD (AMF), NVIDIA (NVENC) or Intel (Quick Sync) graphics card when it can, and fall back to the CPU when it can't.
+          4K portrait exports that a card can't do in H.264 switch to HEVC on the card, then to the CPU.</dd></div>
+        <div><dt>Included</dt><dd>Everything it needs: Python, FFmpeg and the face detector are inside the installer. Nothing else to install.</dd></div>
+        <div><dt>Internet</dt><dd>Needed once to download the speech model, and for AI picks and posting. Cutting and exporting work offline.</dd></div>
+      </dl>
+    </section>
+
+    <section id="faq" class="faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>Is it really free?</summary>
+        <p>Yes. The app is free and runs on your own computer, so there is nothing to pay for. If you choose a paid AI provider such as Claude
+          or OpenAI, you use your own key and that provider bills you directly. The offline picker and a local Ollama model cost nothing.</p>
+      </details>
+      <details>
+        <summary>Windows says "Windows protected your PC". Is that safe?</summary>
+        <p>That message shows for new apps that aren't signed with a paid certificate yet. Click <b>More info</b>, then <b>Run anyway</b>.
+          Only download ClipMaker from this page.</p>
+      </details>
+      <details>
+        <summary>Does it work on Mac or Linux?</summary>
+        <p>Not yet. ClipMaker is Windows only for now.</p>
+      </details>
+      <details>
+        <summary>How long does it take?</summary>
+        <p>It depends on the video and your PC. Transcription is usually the slowest part. You can skip it by loading your own SRT subtitles,
+          or pick a smaller speech model in Settings.</p>
+      </details>
+      <details>
+        <summary>Where are my projects saved?</summary>
+        <p>In <code>%APPDATA%\ClickMaker</code>. Uninstalling the app leaves them there, so reinstalling picks up where you left off.</p>
+      </details>
+    </section>
+
+    <section class="bottom-cta">
+      <h2>Ready to make some shorts?</h2>
+      <a class="btn" data-download href="https://github.com/Ed1305/ClipMaker/releases/latest/download/ClipMaker-Setup.exe">Download for Windows</a>
+    </section>
+  </main>
+
+  <footer>
+    <p>ClipMaker &middot; Free Windows app &middot; Not affiliated with YouTube, TikTok, Instagram or Facebook.</p>
+  </footer>
+</body>
+</html>
