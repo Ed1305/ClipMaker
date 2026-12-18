@@ -1,0 +1,93 @@
+# Builds the Windows installer (ClipMaker-Setup.exe) on a free GitHub-hosted Windows runner.
+#
+# - Push a version tag (git tag v1.0.1 && git push origin v1.0.1): builds, then attaches the installer
+#   to a GitHub Release for that tag. The download page links to releases/latest, so it updates itself.
+# - Actions tab -> "Windows installer" -> Run workflow: builds only, the installer is kept as a run artifact.
+# - Pull requests that touch packaging: builds only, to catch breakage before a release.
+#
+# Optional, to publish releases to a different (for example public) repository:
+#   repository variable RELEASE_REPO = owner/name, and secret RELEASE_TOKEN = a token that can write there.
+name: Windows installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "packaging/**"
+      - "app/package.json"
+      - "engine/requirements.txt"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Bundle Python, FFmpeg and the face detector into engine\
+        run: ./packaging/bundle-runtime.ps1
+
+      - name: Smoke test the bundled engine
+        run: ./engine/python/python.exe packaging/smoke_test.py engine --require-bundled
+
+      - name: Set the app version from the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: app
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          npm version $version --no-git-tag-version --allow-same-version
+
+      - name: Build the installer
+        working-directory: app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npx electron-builder --win --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Get-Item dist/ClipMaker-Setup.exe | Select-Object Name, @{n="MB";e={[math]::Round($_.Length / 1MB, 1)}}
+
+      - name: Keep the installer as a run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClipMaker-Setup
+          path: app/dist/ClipMaker-Setup.exe
+          retention-days: 14
+
+      - name: Attach the installer to a GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag --repo $env:RELEASE_REPO *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag app/dist/ClipMaker-Setup.exe --repo $env:RELEASE_REPO --clobber
+          } else {
+            $notes = "Download ClipMaker-Setup.exe below and run it. Windows may show a SmartScreen warning because the installer isn't code-signed yet: click More info, then Run anyway."
+            gh release create $tag app/dist/ClipMaker-Setup.exe --repo $env:RELEASE_REPO --title "ClipMaker $tag" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }

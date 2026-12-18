@@ -35,7 +35,8 @@
     "productName": "ClickMaker",
     "files": ["dist/**", "electron/**", "package.json"],
     "extraResources": [{ "from": "../engine", "to": "engine", "filter": ["**/*", "!**/__pycache__/**"] }],
-    "win": { "target": "nsis", "icon": "electron/icon.ico" },
+    "publish": null,
+    "win": { "target": "nsis", "icon": "electron/icon.ico", "artifactName": "ClipMaker-Setup.${ext}" },
     "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
   }
 }

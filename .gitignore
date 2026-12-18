@@ -8,8 +8,10 @@ __pycache__/
 app/dist/
 *.tsbuildinfo
 
-# Downloaded by setup.ps1
+# Downloaded by setup.ps1 / packaging/bundle-runtime.ps1
 engine/bin/
+engine/python/
+engine/models/
 
 # Secrets and local data
 .env
