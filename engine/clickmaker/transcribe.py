@@ -57,11 +57,24 @@ def _load_model(name: str, device: str):
         return _model_cache[key]
 
 
+def _pcm16k(audio: Path):
+    """16 kHz mono float32 samples, decoded by our FFmpeg. faster-whisper would otherwise decode the file
+    itself with PyAV, and a PyAV release that drops an argument it passes (PyAV 19 dropped
+    metadata_errors) breaks every transcription. Handing it samples keeps PyAV out of the path."""
+    import subprocess
+    import numpy as np
+    proc = subprocess.run([ffmpeg.ffmpeg_bin(), "-nostdin", "-v", "error", "-i", str(audio), "-f", "s16le",
+                           "-ac", "1", "-ar", "16000", "-"], capture_output=True, creationflags=ffmpeg.CREATE_NO_WINDOW)
+    if proc.returncode != 0:
+        raise TranscribeError("Could not read the audio: " + proc.stderr.decode("utf-8", "replace")[-300:])
+    return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+
+
 def _local(audio, duration_ms, settings, language, on_progress, cancel):
     on_progress(0.0, f"Loading Whisper '{settings.get('whisper_model', 'small')}' (first run downloads it)")
     model = _load_model(settings.get("whisper_model", "small"), settings.get("whisper_device", "auto"))
     segments, info = model.transcribe(
-        str(audio), language=None if language in (None, "", "auto") else language,
+        _pcm16k(audio), language=None if language in (None, "", "auto") else language,
         word_timestamps=True, vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
         beam_size=5, condition_on_previous_text=False)
     words: list[Word] = []
