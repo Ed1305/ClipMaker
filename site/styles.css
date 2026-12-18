@@ -171,6 +171,8 @@ main > section + section { border-top: 1px solid var(--line); }
 .feature .icon { color: var(--accent); width: 22px; height: 22px; margin-bottom: 16px; }
 .feature h3 { margin-bottom: 6px; }
 .feature p { color: var(--muted); font-size: 15px; }
+/* 14 features: the last one spans two columns so the 3-column grid has no empty cell */
+.feature:last-child { grid-column: span 2; }
 
 /* How it works */
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; counter-reset: s; }
@@ -248,6 +250,7 @@ main > section + section { border-top: 1px solid var(--line); }
   .showcase .stage:nth-of-type(even) .stage-text { order: 0; }
   .stage-text { max-width: 640px; }
   .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .feature:last-child { grid-column: auto; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 40px; }
   .steps li:nth-child(2)::before { right: 0; }
   .privacy-inner, .faq-inner { grid-template-columns: minmax(0, 1fr); }
