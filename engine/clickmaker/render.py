@@ -54,11 +54,14 @@ def render(*, src: str, src_w: int, src_h: int, src_fps: float, has_audio: bool,
     fps = min(60.0, round(src_fps)) if src_fps and src_fps > 1 else 30.0
     fast = quality == "preview"
 
-    args: list[str] = [ffmpeg.ffmpeg_bin()]
-    for s, e in ranges:
-        args += ["-ss", f"{s / 1000:.3f}", "-t", f"{(e - s) / 1000:.3f}", "-i", src]
+    # Open the source once, covering first cut to last, and trim the cuts out of that one
+    # decode. One input per cut made FFmpeg hold a decoder and frame pool per cut, which
+    # ran to several GB of RAM on 4K clips with many filler/silence cuts.
     n = len(ranges)
-    idx = n
+    win_s = min(s for s, _ in ranges)
+    win_e = max(e for _, e in ranges)
+    args: list[str] = [ffmpeg.ffmpeg_bin(), "-ss", f"{win_s / 1000:.3f}", "-t", f"{(win_e - win_s) / 1000:.3f}", "-i", src]
+    idx = 1
     logo_idx = music_idx = None
     logo = brand.get("logo") or {}
     if logo.get("path") and Path(logo["path"]).exists():
@@ -70,10 +73,16 @@ def render(*, src: str, src_w: int, src_h: int, src_fps: float, has_audio: bool,
         music_idx, idx = idx, idx + 1
 
     fg: list[str] = []
+    fg.append(f"[0:v]setpts=PTS-STARTPTS,fps={fps:g},format=yuv420p,setsar=1,split={n}"
+              + "".join(f"[sv{i}]" for i in range(n)))
+    if has_audio:
+        fg.append("[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,asplit="
+                  f"{n}" + "".join(f"[sa{i}]" for i in range(n)))
     for i, (s, e) in enumerate(ranges):
-        fg.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={fps:g},format=yuv420p,setsar=1[v{i}]")
+        a, b = (s - win_s) / 1000, (e - win_s) / 1000
+        fg.append(f"[sv{i}]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS[v{i}]")
         if has_audio:
-            fg.append(f"[{i}:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a{i}]")
+            fg.append(f"[sa{i}]atrim=start={a:.3f}:end={b:.3f},asetpts=PTS-STARTPTS[a{i}]")
         else:
             fg.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{(e - s) / 1000:.3f}[a{i}]")
     fg.append("".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]")
