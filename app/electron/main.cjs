@@ -26,8 +26,11 @@ function engineDir() {
 function pythonExe() {
   if (process.env.CLICKMAKER_PYTHON) return process.env.CLICKMAKER_PYTHON;
   const dir = engineDir();
+  // The installed app runs its bundled Python first; a .venv (from setup.ps1) is for running from source.
+  const bundled = path.join(dir, "python", "python.exe");
   const candidates = process.platform === "win32"
-    ? [path.join(dir, ".venv", "Scripts", "python.exe"), path.join(dir, "python", "python.exe")]
+    ? (isDev ? [path.join(dir, ".venv", "Scripts", "python.exe"), bundled]
+             : [bundled, path.join(dir, ".venv", "Scripts", "python.exe")])
     : [path.join(dir, ".venv", "bin", "python")];
   for (const c of candidates) if (fs.existsSync(c)) return c;
   return process.platform === "win32" ? "python" : "python3";
@@ -43,7 +46,7 @@ function startEngine() {
   return new Promise((resolve, reject) => {
     const dataDir = path.join(app.getPath("appData"), "ClickMaker");
     const py = pythonExe();
-    log(`starting engine: ${py} in ${engineDir()}`);
+    log(`starting engine v${app.getVersion()}: ${py} in ${engineDir()}`);
     engine = spawn(py, ["-u", "-m", "clickmaker.main", "--port", "0", "--data-dir", dataDir], {
       cwd: engineDir(),
       env: { ...process.env, CLICKMAKER_TOKEN: token, PYTHONIOENCODING: "utf-8" },

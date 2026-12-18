@@ -6,7 +6,7 @@
 --skip-process skips the sample-video run (it downloads the ~75 MB Whisper "tiny" model).
 
 Exits non-zero (and prints why) if the engine doesn't come up, /health fails, FFmpeg is missing,
-the heavy libraries don't import, faster-whisper can't decode audio, or processing a short sample
+the heavy libraries don't import, audio for Whisper can't be decoded, or processing a short sample
 video (import -> transcribe -> curate -> previews) doesn't finish."""
 from __future__ import annotations
 
@@ -46,15 +46,15 @@ def main() -> int:
 
     work = Path(tempfile.mkdtemp(prefix="cm-smoke-"))
     sample, spoken = make_sample(ff, work)
-    # faster-whisper decodes audio with PyAV, not our FFmpeg. A PyAV release that breaks it
-    # (v1.0.0 shipped PyAV 19, which rejects faster-whisper's av.open arguments) fails here in seconds.
-    dec = subprocess.run([py, "-c", "import sys; from faster_whisper.audio import decode_audio; "
-                          "print(len(decode_audio(sys.argv[1])))", str(sample)],
+    # The audio Whisper hears is decoded by our FFmpeg (v1.0.0 let faster-whisper decode it with PyAV, and
+    # PyAV 19 broke that). A decoding problem fails here in seconds, before the slower sample run.
+    dec = subprocess.run([py, "-c", "import sys; from clickmaker import transcribe; "
+                          "print(len(transcribe._pcm16k(sys.argv[1])))", str(sample)],
                          cwd=engine, capture_output=True, text=True)
     if dec.returncode != 0 or not dec.stdout.strip().isdigit() or int(dec.stdout.strip()) == 0:
-        print("faster-whisper could not decode audio:\n" + (dec.stderr or dec.stdout)[-1500:], file=sys.stderr)
+        print("Could not decode audio for Whisper:\n" + (dec.stderr or dec.stdout)[-1500:], file=sys.stderr)
         return 1
-    print("faster-whisper decode ok:", dec.stdout.strip(), "samples")
+    print("audio decode ok:", dec.stdout.strip(), "samples")
 
     with tempfile.TemporaryDirectory() as data:
         proc = subprocess.Popen(
