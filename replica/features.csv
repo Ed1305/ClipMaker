@@ -1,0 +1,79 @@
+feature,area,priority,original,clone,notes
+Import local video file by drag-drop or picker,import,must,yes,yes,original: MP4 up to 10 GB / 10 h
+Read video metadata (duration fps resolution) on import,import,must,yes,yes,
+Normalise odd inputs (VFR / non-integer fps) before processing,import,must,partial,yes,original rejects non-integer fps; clone can transcode instead
+Auto-detect spoken language,import,must,yes,yes,
+Projects list with stage and progress,projects,must,yes,yes,S01
+Delete a project and its files,projects,must,yes,yes,
+Recipe picker on submit screen,submit,must,yes,yes,4.0 Submit page starts with a Recipe
+Choose clip length (Auto 0-3m and buckets),submit,must,yes,yes,
+Choose aspect ratio (9:16 1:1 16:9),submit,must,yes,yes,
+Clip only a selected timeframe,submit,must,yes,yes,
+Genre selection (Podcast Church Vlog etc.),submit,must,yes,yes,enum from public OpenAPI spec
+Transcription with word-level timestamps,processing,must,yes,yes,
+AI moment selection from transcript,processing,must,yes,yes,ClipBasic equivalent
+AI title description and hashtags per clip,processing,must,yes,yes,
+Virality score 0-99 per clip,processing,must,yes,yes,
+Score breakdown Hook Flow Value Trend,processing,must,yes,yes,
+Pipeline stage progress with retry and resume,processing,must,yes,yes,stages: queued import transcribe curate refine render
+Auto reframe to vertical following the speaker,processing,must,yes,yes,
+Animated word-by-word captions burned in,processing,must,yes,yes,
+Results grid with preview playback,results,must,yes,yes,
+Sort by score or by timeline order,results,must,yes,yes,
+Like and dislike clips (dislike hides),results,must,yes,yes,
+Clip detail with transcript excerpt,results,must,yes,yes,
+Trim and extend clip boundaries,editor,must,yes,yes,
+Change caption style per clip,editor,must,yes,yes,
+Download clip as MP4 1080p,export,must,yes,yes,
+Bulk export selected clips,export,must,yes,yes,
+Brand kit: logo caption font colours default layout,brand,must,yes,yes,
+Post a clip now to YouTube Shorts,publishing,must,yes,yes,YouTube Data API; built against official API docs; needs your developer app to test live
+Settings: AI provider and API keys output folder,settings,must,n/a,yes,desktop-only need
+Prompt-based clipping (find moments matching a prompt),processing,should,yes,yes,ClipAnything equivalent
+Re-prompt same video without re-transcribing,processing,should,yes,yes,
+Topic keywords to bias selection,processing,should,yes,yes,
+Emoji and keyword highlight in captions,processing,should,yes,partial,active-word highlight done; emoji not burned (libass has no colour emoji)
+Filler word and silence removal,processing,should,yes,yes,
+Auto viral hook text at clip start,processing,should,yes,yes,Pro feature on original
+Layouts: Fill Fit Split PIP per segment,editor,should,yes,partial,Split not allowed in 16:9; fill/fit/split per clip; PIP and per-segment layouts not yet
+Manual reframe and subject tracking toggle,editor,should,yes,yes,
+Edit by deleting words in transcript,editor,should,yes,yes,
+Text overlays,editor,should,yes,partial,hook banner only; free text overlays not yet
+Intro and outro cards,editor,should,yes,no,
+Add background music from own library,editor,should,yes,yes,original uses licensed catalogue
+Custom fonts,brand,should,yes,yes,
+Save and edit custom recipes,recipes,should,yes,yes,
+Export SRT and transcript TXT,export,should,yes,partial,clip SRT export + project transcript.srt; no TXT button
+Post to TikTok,publishing,should,yes,yes,TikTok Content Posting API; app audit needed for public posts; built against official API docs; needs your developer app to test live
+Post to Instagram Reels,publishing,should,yes,yes,Instagram Graph API; Business/Creator account only; built against official API docs; needs your developer app to test live
+Post to Facebook Page,publishing,should,yes,yes,built against official API docs; needs your developer app to test live
+Schedule a post for later,publishing,should,yes,yes,needs tray service or cloud relay when PC is off
+Calendar view of scheduled posts,publishing,should,yes,yes,
+Per-platform title description privacy thumbnail,publishing,should,yes,partial,title/description/privacy done; custom thumbnail not yet
+Connect and disconnect social accounts via OAuth,publishing,should,yes,yes,built against official API docs; needs your developer app to test live
+Import from a YouTube link,import,could,yes,no,only for videos you own or have rights to
+Export XML to Premiere Pro and DaVinci Resolve,export,could,yes,yes,
+4K export,export,could,yes,yes,
+Collections across projects,organisation,could,yes,yes,
+Post to LinkedIn,publishing,could,yes,no,
+Post to X,publishing,could,yes,no,X API is paid
+Censor curse words with beep,editor,could,yes,no,
+AI B-roll from free stock APIs or own folder,editor,could,yes,no,original stock library is licensed
+Transitions between segments,editor,could,yes,no,
+Speech enhancement / noise cleanup,editor,could,yes,no,
+Auto colour correction,editor,could,yes,no,
+Brand vocabulary for transcription accuracy,processing,could,yes,no,
+Upload your own SRT with the video,import,could,yes,yes,
+AI thumbnail generation,publishing,could,yes,no,
+Auto-import latest YouTube uploads,import,skip,yes,skip,needs always-on cloud watcher; not core for desktop
+Billing plans credits and top-ups,account,skip,yes,skip,personal desktop tool; revisit if sold
+Team seats and shared projects,account,skip,yes,skip,
+Stock B-roll and music catalogue,content,skip,yes,skip,licensed content owned by OpusClip/partners
+OpusClip trained virality models,ai,skip,yes,skip,proprietary; build own rubric; ToS bars training on their output
+Video dubbing and voice clone,editor,skip,yes,skip,heavy; later product
+Eye contact correction,editor,skip,yes,skip,heavy GPU model
+Zoom StreamYard Google Drive importers,import,skip,yes,skip,partner integrations
+Zapier integration and public API,integrations,skip,yes,skip,
+Mobile apps (iOS Android),platform,skip,yes,skip,
+Agent Opus and Opus Labs products,platform,skip,yes,skip,separate generative products
+Live clipping of streams,processing,skip,yes,skip,Opus Labs experimental
