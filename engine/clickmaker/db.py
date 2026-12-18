@@ -68,7 +68,7 @@ def init() -> None:
                   "WHERE stage NOT IN ('complete','failed','cancelled')")
     _conn.execute("UPDATE jobs SET status='failed', error='Interrupted' WHERE status IN ('queued','running')")
     _conn.execute("UPDATE clips SET preview_status='none' WHERE preview_status='rendering'")
-    _conn.execute("UPDATE posts SET status='scheduled' WHERE status='publishing'")
+    _conn.execute("UPDATE posts SET status='scheduled' WHERE status IN ('publishing','queued')")
     from . import seeds
     seeds.ensure_seeds()
 

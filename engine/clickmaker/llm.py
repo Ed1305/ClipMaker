@@ -60,6 +60,11 @@ def complete_json(settings: dict, system: str, user: str, max_tokens: int = 4000
             if isinstance(e, LLMError) and "status 4" in str(e) and "429" not in str(e):
                 break
             time.sleep(2 * (attempt + 1))
+        except (ValueError, KeyError, IndexError, TypeError) as e:
+            # Reply wasn't JSON or not in the shape we expect: retry, then raise LLMError so
+            # the pipeline falls back to the offline picker instead of failing the project.
+            last = LLMError(f"Unexpected AI reply ({type(e).__name__}: {e})")
+            time.sleep(2 * (attempt + 1))
     raise LLMError(str(last))
 
 
