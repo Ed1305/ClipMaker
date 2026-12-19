@@ -31,6 +31,32 @@ docs (see `replica/`).
 6. **Export**: 1080p, **4K UHD (2160×3840)** or native, plus optional SRT and Premiere/DaVinci XML.
 7. **Post / schedule** from any clip; see everything in **Calendar**.
 
+### Subtitles in English
+
+**Settings → Transcription → Subtitle language** (and the **Subtitles** choice on each video). With
+**English**, speech in French or any other language is translated to English by Whisper; a mix such as a
+preacher and an interpreter is handled piece by piece. **Same as spoken** keeps the old behaviour.
+The `medium` Whisper model translates noticeably better than `small`. Filler and pause removal are skipped
+for translated videos, because translated words don't line up with the speech word for word.
+
+### OBS live (clip the service without uploading)
+
+1. In OBS: **Tools → WebSocket Server Settings** → tick **Enable WebSocket server** (OBS 28 or later).
+   Note the port (4455) and the password (**Show Connect Info**).
+2. Optional, for clips ready minutes after the service: **Settings → Output → Recording → Recording Format**
+   = **MKV** or **Hybrid MP4** (a plain MP4 can only be read once OBS finishes it), and leave
+   **Automatically split file** off.
+3. In ClipMaker: **OBS live** → **Connect to OBS**, enter the port and password, **Save changes**.
+4. Press **Start Recording** in OBS as usual. ClipMaker transcribes while you record. Press
+   **Sermon starts now** / **Sermon ends now** (or **Ctrl+Alt+S** / **Ctrl+Alt+E**, which work while OBS is in
+   front) so worship and announcements aren't clipped.
+5. Press **Stop Recording**. ClipMaker makes a project, picks the clips, saves them into a dated folder
+   (default `Videos\ClickMaker\OBS`) and, if **Post after the service** is on, schedules the best ones on
+   the accounts you picked. They show in **Calendar**, where you can still change or delete them.
+
+ClipMaker only listens to OBS and asks for the recording status; it never changes OBS settings or
+starts/stops recording. The app has to be open (or in the tray) during the service.
+
 ### About UHD
 
 - Exports go through your Radeon's AMF encoder. Many AMD cards can't encode H.264 at 2160×3840

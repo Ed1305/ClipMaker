@@ -1,5 +1,5 @@
 // ClickMaker Electron main process: starts the Python engine, owns windows, tray and OS dialogs.
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, globalShortcut, Notification } = require("electron");
 const { spawn } = require("child_process");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -170,10 +170,43 @@ ipcMain.handle("meta:login", (_e, { appId, version }) => new Promise((resolve, r
   w.loadURL(url);
 }));
 
+// ---------------------------------------------------------------- OBS sermon marks
+// Ctrl+Alt+S / Ctrl+Alt+E work while OBS is in front: they tell the engine the sermon starts or ends now.
+function obsMark(kind) {
+  if (!engineInfo) return;
+  const body = JSON.stringify({ kind });
+  const req = require("http").request({ host: "127.0.0.1", port: engineInfo.port, path: "/obs/mark", method: "POST",
+    headers: { "Content-Type": "application/json", "X-CM-Token": engineInfo.token, "Content-Length": Buffer.byteLength(body) } }, (res) => {
+    let data = "";
+    res.on("data", (c) => (data += c));
+    res.on("end", () => {
+      let msg;
+      try {
+        const js = JSON.parse(data || "{}");
+        if (res.statusCode === 200) {
+          const s = Math.floor(js.t_ms / 1000);
+          msg = `Sermon ${kind === "start" ? "start" : "end"} marked at ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+        } else msg = js.detail || `Couldn't mark (${res.statusCode})`;
+      } catch { msg = "Couldn't mark the sermon"; }
+      if (Notification.isSupported()) new Notification({ title: "ClipMaker", body: msg, silent: true }).show();
+    });
+  });
+  req.on("error", () => {});
+  req.end(body);
+}
+
+function registerShortcuts() {
+  for (const [keys, kind] of [["CommandOrControl+Alt+S", "start"], ["CommandOrControl+Alt+E", "end"]]) {
+    try { if (!globalShortcut.register(keys, () => obsMark(kind))) log(`shortcut ${keys} is taken by another app`); } catch {}
+  }
+}
+app.on("will-quit", () => globalShortcut.unregisterAll());
+
 // ---------------------------------------------------------------- lifecycle
 app.whenReady().then(async () => {
   createWindow();
   createTray();
+  registerShortcuts();
   if (process.argv.includes("--hidden")) win.once("ready-to-show", () => win.hide());
   try {
     await startEngine();

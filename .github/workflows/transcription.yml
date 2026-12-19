@@ -1,0 +1,38 @@
+# Checks that English subtitles work (French speech is translated, a French + English mix too) and times
+# batched Whisper against the old one-piece-at-a-time way. Synthetic speech from espeak-ng; downloads the
+# Whisper "small" model, so it runs only when transcription code changes (or by hand). Also checks the OBS
+# live link end to end against a stand-in OBS (websockets is only installed for that stand-in).
+name: Transcription check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/transcription.yml"
+      - "engine/clickmaker/transcribe.py"
+      - "engine/requirements.txt"
+      - "packaging/whisper_check.py"
+      - "engine/clickmaker/obs.py"
+      - "engine/clickmaker/pipeline.py"
+      - "packaging/obs_check.py"
+
+jobs:
+  whisper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/requirements.txt
+      - name: Install FFmpeg, espeak-ng and the engine's Python packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+          pip install -q -r engine/requirements.txt websockets
+      - name: English subtitles and speed
+        run: python packaging/whisper_check.py engine --model small --bench --medium
+      - name: OBS live link (stand-in OBS, 3-minute recording)
+        run: python packaging/obs_check.py engine

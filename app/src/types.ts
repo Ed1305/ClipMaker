@@ -43,3 +43,11 @@ export interface Post {
 export interface Settings { [k: string]: any }
 export interface SystemInfo { ffmpeg: string; encoders: Record<string, boolean>; uhd_encoder: string; data_dir: string; cpu_count: number }
 export interface Probe { path: string; size_bytes: number; duration_ms: number; width: number; height: number; fps: number; vcodec: string; has_audio: boolean; is_uhd: boolean; warnings: string[] }
+
+export interface ObsSession {
+  id: string; path: string | null; files: number; started_at: number; elapsed_ms: number | null;
+  marks: { kind: "start" | "end"; t_ms: number }[]; transcribed_ms: number; words: number;
+  live: "waiting" | "running" | "off" | "unreadable" | "split"; state: "recording" | "finishing" | "processing" | "saving" | "done" | "failed";
+  message: string; project_id: string | null; export_dir: string | null; posts: number; translating: boolean;
+}
+export interface ObsStatus { enabled: boolean; state: "off" | "connecting" | "connected" | "error"; error: string; obs_version: string; recording: boolean; session: ObsSession | null; history: ObsSession[] }
