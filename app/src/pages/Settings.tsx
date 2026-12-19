@@ -61,11 +61,17 @@ export default function SettingsPage() {
 
       <Section icon={<Mic className="h-5 w-5 text-accent" />} title="Transcription">
         <Field label="Engine"><Segmented value={s.transcriber} onChange={set("transcriber")} options={[["local", "On this PC (Whisper)"], ["openai", "OpenAI cloud"]]} /></Field>
+        <Field label="Subtitle language" hint="English: speech in French or any other language is translated to English, and a mix of languages (preacher and interpreter) is handled piece by piece. You can still change this per video.">
+          <Segmented value={s.subtitle_language} onChange={set("subtitle_language")} options={[["en", "English"], ["spoken", "Same as spoken"]]} />
+        </Field>
         {s.transcriber === "local" ? <div className="grid grid-cols-2 gap-4">
-          <Field label="Whisper model" hint="Runs on the CPU with AMD cards. 'small' is a good balance; 'medium' is more accurate and about 2–3× slower. Downloaded once on first use.">
-            <Select value={s.whisper_model} onChange={set("whisper_model")} options={[["tiny", "tiny (fastest)"], ["base", "base"], ["small", "small (recommended)"], ["medium", "medium"], ["distil-large-v3", "distil-large-v3 (English, accurate)"], ["large-v3", "large-v3 (best, slowest)"]]} />
+          <Field label="Whisper model" hint="Runs on the CPU with AMD cards. 'small' is a good balance; 'medium' translates French to English noticeably better and is about 2–3× slower. Downloaded once on first use.">
+            <Select value={s.whisper_model} onChange={set("whisper_model")} options={[["tiny", "tiny (fastest)"], ["base", "base"], ["small", "small (recommended)"], ["medium", "medium (better translation)"], ["distil-large-v3", "distil-large-v3 (English speech only)"], ["large-v3", "large-v3 (best, slowest)"]]} />
           </Field>
           <Field label="Device"><Select value={s.whisper_device} onChange={set("whisper_device")} options={[["auto", "Auto"], ["cpu", "CPU"], ["cuda", "NVIDIA GPU (CUDA)"]]} /></Field>
+          <Field label="Speed" hint="Faster skips Whisper's search for the best wording (about 1.4× quicker, slightly less accurate).">
+            <Select value={String(s.whisper_beam)} onChange={(v) => set("whisper_beam")(Number(v))} options={[["5", "Accurate"], ["1", "Faster"]]} />
+          </Field>
         </div> : <>
           <Secret label="OpenAI API key" value={s.openai_api_key} onChange={set("openai_api_key")} hint="Uses whisper-1 with word timestamps. Audio is uploaded in 10-minute chunks." />
         </>}

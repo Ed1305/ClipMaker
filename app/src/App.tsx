@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Route, Routes } from "react-router-dom";
-import { Home as HomeIcon, CalendarDays, Users, Palette, ChefHat, FolderHeart, Settings as Cog, Loader2, AlertTriangle, Scissors } from "lucide-react";
+import { Home as HomeIcon, CalendarDays, Users, Palette, ChefHat, FolderHeart, Settings as Cog, Loader2, AlertTriangle, Scissors, Radio } from "lucide-react";
 import { initEngine, engineState, onEngineChange } from "./api";
 import { cx } from "./ui";
 import Home from "./pages/Home";
@@ -13,9 +13,11 @@ import BrandKits from "./pages/BrandKits";
 import Recipes from "./pages/Recipes";
 import Collections from "./pages/Collections";
 import SettingsPage from "./pages/Settings";
+import ObsPage from "./pages/Obs";
 
 const NAV = [
   ["/", "Home", HomeIcon],
+  ["/obs", "OBS live", Radio],
   ["/calendar", "Calendar", CalendarDays],
   ["/accounts", "Accounts", Users],
   ["/brand", "Brand kits", Palette],
@@ -72,6 +74,7 @@ export default function App() {
             <Route path="/recipes" element={<Recipes />} />
             <Route path="/collections" element={<Collections />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/obs" element={<ObsPage />} />
           </Routes>
         )}
       </main>

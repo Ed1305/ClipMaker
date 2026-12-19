@@ -1,6 +1,6 @@
 // Engine client. In Electron the port/token come from the main process; in a plain browser
 // (dev/testing) pass ?port=&token= in the URL once and they are remembered.
-import type { Project, Clip, Job, Settings, BrandKit, Recipe, Collection, Account, Post, SystemInfo, Probe } from "./types";
+import type { Project, Clip, Job, Settings, BrandKit, Recipe, Collection, Account, Post, SystemInfo, Probe, ObsStatus } from "./types";
 
 declare global {
   interface Window {
@@ -125,6 +125,9 @@ export const api = {
   patchPost: (id: string, b: unknown) => req("PATCH", `/posts/${id}`, b),
   deletePost: (id: string) => req("DELETE", `/posts/${id}`),
   retryPost: (id: string) => req("POST", `/posts/${id}/retry`),
+  obsStatus: () => req<ObsStatus>("GET", "/obs/status"),
+  obsReconnect: () => req("POST", "/obs/reconnect"),
+  obsMark: (kind: "start" | "end") => req<{ kind: string; t_ms: number }>("POST", "/obs/mark", { kind }),
 };
 
 export async function waitJob(id: string, onTick?: (j: Job) => void): Promise<Job> {

@@ -19,9 +19,10 @@ def main():
     os.environ["CLICKMAKER_TOKEN"] = a.token or os.environ.get("CLICKMAKER_TOKEN") or secrets.token_hex(16)
     from . import config
     config.set_data_dir(a.data_dir or config.default_data_dir())
-    from . import db, social
+    from . import db, obs, social
     db.init()
     social.Scheduler().start()
+    obs.start()
 
     import uvicorn
     from .api import app
