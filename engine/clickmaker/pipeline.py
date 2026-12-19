@@ -78,6 +78,35 @@ def render_opts(p: dict, clip: dict | None = None) -> dict:
     return out
 
 
+def create_project(path: str, title: str | None, language: str, recipe_id: str | None, brand_kit_id: str | None,
+                   curation_in: dict, render_in: dict, srt_path: str | None, meta: dict | None = None,
+                   start: bool = True) -> str:
+    """Insert a project (recipe settings under the given ones) and, unless start=False, queue processing."""
+    m = meta or ffmpeg.probe(path)
+    pid = db.new_id("prj_")
+    rec = db.one("SELECT json FROM recipes WHERE id=?", [recipe_id or ""])
+    rj = db.jload(rec["json"], {}) if rec else {}
+    curation = {**(rj.get("clipping") or {}), **curation_in}
+    rnd = {"aspect": rj.get("aspect", "9:16"), "toggles": {**seeds.DEFAULT_TOGGLES, **(rj.get("toggles") or {})}}
+    rnd.update({k: v for k, v in render_in.items() if k != "toggles"})
+    rnd["toggles"].update(render_in.get("toggles") or {})
+    db.insert("projects", {
+        "id": pid, "title": title or Path(path).stem, "source_path": str(Path(path)),
+        "duration_ms": m["duration_ms"], "width": m["width"], "height": m["height"], "fps": m["fps"],
+        "has_audio": int(m["has_audio"]), "language": language, "stage": "queued", "progress": 0,
+        "stage_detail": "Waiting in queue", "error": None, "model": curation.get("model", "smart"),
+        "prompt": curation.get("prompt", ""), "recipe_id": recipe_id, "brand_kit_id": brand_kit_id,
+        "curation_json": db.jdump(curation), "render_json": db.jdump(rnd), "srt_path": srt_path,
+        "thumb_path": None, "created_at": db.now(), "updated_at": db.now()})
+    if start:
+        start_process(pid)
+    return pid
+
+
+def start_process(pid: str, reprompt: bool = False) -> str:
+    return jobs.submit("process", pid, lambda jid, ev: process(pid, jid, ev, reprompt), "process")
+
+
 # ------------------------------------------------------------- process
 def process(pid: str, job_id: str, cancel, reprompt: bool = False) -> dict:
     settings = config.load_settings()

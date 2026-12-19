@@ -27,9 +27,53 @@ FR = ("Mes frères et mes sœurs, aujourd'hui nous allons parler de la foi. La f
 EN = ("My brothers and sisters, today we are going to talk about faith. Faith is the substance of things hoped for. "
       "When everything seems lost, God is still faithful. He never leaves us. Look at Abraham: he believed, "
       "and it was counted to him as righteousness. So I ask you this morning, do you really believe?")
+FR_LONG = [
+    "Ouvrez vos bibles au livre des Psaumes, chapitre cent seize. Le psalmiste se demande comment il pourrait "
+    "rendre au Seigneur tous ses bienfaits. Il a été sauvé de la mort, ses yeux ont été sauvés des larmes. "
+    "Et vous, qu'est-ce que Dieu a fait pour vous cette année ? Prenez un moment pour vous en souvenir.",
+    "Beaucoup de gens attendent d'avoir tout compris avant d'avancer. Mais la Bible nous montre des hommes et des "
+    "femmes qui ont marché sans voir le chemin. Pierre est sorti du bateau. Ruth a quitté son pays. "
+    "Marie a dit oui à l'ange. Leur obéissance est venue avant leur compréhension.",
+    "Quand vous traversez une saison difficile, souvenez-vous que la nuit ne dure pas pour toujours. "
+    "Les pleurs peuvent durer une nuit, mais la joie vient le matin. Votre famille, votre travail, votre santé, "
+    "remettez tout entre les mains de celui qui ne dort jamais. Amen.",
+]
+EN_LONG = [
+    "Open your bibles to the book of Psalms, chapter one hundred and sixteen. The psalmist asks how he could ever "
+    "repay the Lord for all his goodness. He was saved from death, his eyes were saved from tears. "
+    "And you, what has God done for you this year? Take a moment to remember it.",
+    "Many people wait until they understand everything before they move forward. But the Bible shows us men and "
+    "women who walked without seeing the road. Peter stepped out of the boat. Ruth left her country. "
+    "Mary said yes to the angel. Their obedience came before their understanding.",
+    "When you go through a hard season, remember that the night does not last forever. Weeping may last for a "
+    "night, but joy comes in the morning. Your family, your work, your health, put everything in the hands of "
+    "the one who never sleeps. Amen.",
+]
 STOP = {"the", "and", "is", "of", "to", "we", "you", "he", "it", "in", "a", "god", "lord", "faith", "his", "for", "us",
         "not", "that", "do", "are", "this", "our", "my", "your", "will", "be", "all"}
-FR_STOP = {"le", "la", "les", "et", "est", "de", "des", "nous", "vous", "il", "ne", "pas", "que", "qui", "dans", "foi"}
+FR_FR_LONG = [
+    "Ouvrez vos bibles au livre des Psaumes, chapitre cent seize. Le psalmiste se demande comment il pourrait "
+    "rendre au Seigneur tous ses bienfaits. Il a été sauvé de la mort, ses yeux ont été sauvés des larmes. "
+    "Et vous, qu'est-ce que Dieu a fait pour vous cette année ? Prenez un moment pour vous en souvenir.",
+    "Beaucoup de gens attendent d'avoir tout compris avant d'avancer. Mais la Bible nous montre des hommes et des "
+    "femmes qui ont marché sans voir le chemin. Pierre est sorti du bateau. Ruth a quitté son pays. "
+    "Marie a dit oui à l'ange. Leur obéissance est venue avant leur compréhension.",
+    "Quand vous traversez une saison difficile, souvenez-vous que la nuit ne dure pas pour toujours. "
+    "Les pleurs peuvent durer une nuit, mais la joie vient le matin. Votre famille, votre travail, votre santé, "
+    "remettez tout entre les mains de celui qui ne dort jamais. Amen.",
+]
+EN_LONG = [
+    "Open your bibles to the book of Psalms, chapter one hundred and sixteen. The psalmist asks how he could ever "
+    "repay the Lord for all his goodness. He was saved from death, his eyes were saved from tears. "
+    "And you, what has God done for you this year? Take a moment to remember it.",
+    "Many people wait until they understand everything before they move forward. But the Bible shows us men and "
+    "women who walked without seeing the road. Peter stepped out of the boat. Ruth left her country. "
+    "Mary said yes to the angel. Their obedience came before their understanding.",
+    "When you go through a hard season, remember that the night does not last forever. Weeping may last for a "
+    "night, but joy comes in the morning. Your family, your work, your health, put everything in the hands of "
+    "the one who never sleeps. Amen.",
+]
+STOP = {"le", "la", "les", "et", "est", "de", "des", "nous", "vous", "il", "ne", "pas", "que", "qui", "dans", "foi"}
 
 
 def tts(text: str, voice: str, out: Path) -> Path:
@@ -109,12 +153,28 @@ def main() -> int:
         failed.append("French subtitles should still be possible")
 
     if "--bench" in sys.argv:
-        long_audio = concat(ff, [fr, en], work / "long.flac", repeat=6)
-        print("\nSpeed on the same audio (French + English, English subtitles):")
-        _, _, _, old = run("one piece at a time, beam 5 (v1.0.2 way)", long_audio, "auto", "en", whisper_batched=False)
-        _, _, _, new = run("batched x8, beam 5", long_audio, "auto", "en", whisper_batched=True)
-        _, _, _, new1 = run("batched x8, beam 1", long_audio, "auto", "en", whisper_batched=True, whisper_beam=1)
-        print(f"\nbatched beam 5 is {old / max(new, 0.01):.1f}x faster; batched beam 1 is {old / max(new1, 0.01):.1f}x faster")
+        # distinct sentences (repeating one paragraph makes Whisper skip or loop), French and English blocks
+        parts, expected = [], 0
+        for i, (text, voice) in enumerate([(FR_LONG[0], "fr"), (EN_LONG[0], "en"), (FR_LONG[1], "fr"),
+                                           (EN_LONG[1], "en"), (FR_LONG[2], "fr"), (EN_LONG[2], "en")]):
+            parts.append(tts(text, voice, work / f"long{i}.wav"))
+            expected += len(text.split())
+        long_audio = concat(ff, parts, work / "long.flac")
+        print(f"\nSpeed on the same audio (French + English blocks, English subtitles, about {expected} words spoken):")
+        rows = []
+        for label, over in [("one piece at a time, beam 5 (v1.0.2 way)", {"whisper_batched": False, "whisper_beam": 5}),
+                            ("one piece at a time, beam 1", {"whisper_batched": False, "whisper_beam": 1}),
+                            ("batched x8, beam 5", {"whisper_batched": True, "whisper_beam": 5}),
+                            ("batched x8, beam 1", {"whisper_batched": True, "whisper_beam": 1}),
+                            ("batched x4, beam 5", {"whisper_batched": True, "whisper_beam": 5, "whisper_batch_size": 4})]:
+            w, _, _, took = run(label, long_audio, "auto", "en", **over)
+            rows.append((label, took, len(w)))
+        base = rows[0][1]
+        print("\nSUMMARY")
+        for label, took, n in rows:
+            print(f"  {label:45s} {took:6.1f}s  {base / max(took, 0.01):4.2f}x  {n} words ({n / max(1, expected):.0%} of spoken)")
+        if "--medium" in sys.argv:
+            run("medium model, French speech, English subtitles", fr_audio, "auto", "en", whisper_model="medium")
 
     if failed:
         print("\nFAILED:\n- " + "\n- ".join(failed), file=sys.stderr)

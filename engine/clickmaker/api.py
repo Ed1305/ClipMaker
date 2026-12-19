@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
-from . import config, db, ffmpeg, jobs, llm, pipeline, seeds, social
+from . import config, db, ffmpeg, jobs, llm, obs, pipeline, seeds, social
 
 TOKEN = os.environ.get("CLICKMAKER_TOKEN", "")
 app = FastAPI(title="ClickMaker engine")
@@ -73,7 +73,12 @@ def get_settings():
 @app.put("/settings")
 def put_settings(body: dict[str, Any]):
     ffmpeg.pick_encoder.cache_clear() if hasattr(ffmpeg.pick_encoder, "cache_clear") else None
-    return config.save_settings(body)
+    before = {k: v for k, v in config.load_settings().items() if k.startswith("obs_")}
+    out = config.save_settings(body)
+    after = {k: v for k, v in config.load_settings().items() if k.startswith("obs_")}
+    if before != after or "obs_password" in body:
+        obs.start().reconnect()  # new address, password or on/off: reconnect now
+    return out
 
 
 @app.post("/settings/test-ai")
@@ -125,28 +130,13 @@ def _project_out(p: dict) -> dict:
 
 
 def _start_process(pid: str, reprompt=False) -> str:
-    return jobs.submit("process", pid, lambda jid, ev: pipeline.process(pid, jid, ev, reprompt), "process")
+    return pipeline.start_process(pid, reprompt)
 
 
 @app.post("/projects")
 def create_project(b: ProjectIn):
-    m = ffmpeg.probe(b.path)
-    pid = db.new_id("prj_")
-    rec = db.one("SELECT json FROM recipes WHERE id=?", [b.recipe_id or ""])
-    rj = db.jload(rec["json"], {}) if rec else {}
-    curation = {**(rj.get("clipping") or {}), **b.curation}
-    render = {"aspect": rj.get("aspect", "9:16"), "toggles": {**seeds.DEFAULT_TOGGLES, **(rj.get("toggles") or {})}}
-    render.update({k: v for k, v in b.render.items() if k != "toggles"})
-    render["toggles"].update(b.render.get("toggles") or {})
-    db.insert("projects", {
-        "id": pid, "title": b.title or Path(b.path).stem, "source_path": str(Path(b.path)),
-        "duration_ms": m["duration_ms"], "width": m["width"], "height": m["height"], "fps": m["fps"],
-        "has_audio": int(m["has_audio"]), "language": b.language, "stage": "queued", "progress": 0,
-        "stage_detail": "Waiting in queue", "error": None, "model": curation.get("model", "smart"),
-        "prompt": curation.get("prompt", ""), "recipe_id": b.recipe_id, "brand_kit_id": b.brand_kit_id,
-        "curation_json": db.jdump(curation), "render_json": db.jdump(render), "srt_path": b.srt_path,
-        "thumb_path": None, "created_at": db.now(), "updated_at": db.now()})
-    _start_process(pid)
+    pid = pipeline.create_project(b.path, b.title, b.language, b.recipe_id, b.brand_kit_id, b.curation, b.render,
+                                  b.srt_path)
     return _project_out(db.one("SELECT * FROM projects WHERE id=?", [pid]))
 
 
@@ -656,3 +646,29 @@ def retry_post(pid: str):
     _404(db.one("SELECT id FROM posts WHERE id=?", [pid]))
     db.update("posts", pid, {"status": "queued", "error": None})
     return {"job_id": jobs.submit("post", pid, lambda jid, ev: social.run_post(pid, jid, ev), "post")}
+
+
+# -------------------------------------------------------------------- OBS
+@app.get("/obs/status")
+def obs_status():
+    return obs.start().status()
+
+
+@app.post("/obs/reconnect")
+def obs_reconnect():
+    obs.start().reconnect()
+    return {"ok": True}
+
+
+class MarkIn(BaseModel):
+    kind: str  # start | end
+
+
+@app.post("/obs/mark")
+def obs_mark(b: MarkIn):
+    if b.kind not in ("start", "end"):
+        raise HTTPException(400, "kind must be start or end")
+    try:
+        return obs.start().mark(b.kind)
+    except ValueError as e:
+        raise HTTPException(409, str(e))

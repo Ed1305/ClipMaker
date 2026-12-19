@@ -60,17 +60,21 @@ def _load_model(name: str, device: str):
         return _model_cache[key]
 
 
-def _pcm16k(audio: Path):
+def _pcm16k(audio: Path, start_s: float = 0.0, dur_s: float | None = None):
     """16 kHz mono float32 samples, decoded by our FFmpeg. faster-whisper would otherwise decode the file
     itself with PyAV, and a PyAV release that drops an argument it passes (PyAV 19 dropped
     metadata_errors) breaks every transcription. Handing it samples keeps PyAV out of the path."""
     import subprocess
     import numpy as np
-    proc = subprocess.run([ffmpeg.ffmpeg_bin(), "-nostdin", "-v", "error", "-i", str(audio), "-f", "s16le",
-                           "-ac", "1", "-ar", "16000", "-"], capture_output=True, creationflags=ffmpeg.CREATE_NO_WINDOW)
-    if proc.returncode != 0:
+    cut = (["-ss", f"{start_s:.3f}"] if start_s > 0 else [])
+    span = (["-t", f"{dur_s:.3f}"] if dur_s else [])
+    proc = subprocess.run([ffmpeg.ffmpeg_bin(), "-nostdin", "-v", "error", *cut, "-i", str(audio), *span, "-vn",
+                           "-f", "s16le", "-ac", "1", "-ar", "16000", "-"], capture_output=True,
+                          creationflags=ffmpeg.CREATE_NO_WINDOW)
+    if proc.returncode != 0 and not (dur_s and proc.stdout):  # a recording still being written may end mid-frame
         raise TranscribeError("Could not read the audio: " + proc.stderr.decode("utf-8", "replace")[-300:])
-    return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
+    data = proc.stdout[: len(proc.stdout) // 2 * 2]
+    return np.frombuffer(data, dtype=np.int16).astype(np.float32) / 32768.0
 
 
 def detect_spoken(model, pcm, windows: int = 8) -> tuple[str, list[str]]:
@@ -114,6 +118,35 @@ def plan_task(subtitles: str, chosen: str | None, heard: list[str]) -> tuple[str
     return "translate", len(heard) > 1
 
 
+def whisper_words(model, pcm, settings: dict, *, language: str | None, task: str, multilingual: bool,
+                  offset_ms: int = 0, on_segment: Callable[[float], None] | None = None):
+    """Run Whisper over 16 kHz samples. Returns (words, info); word times are offset by offset_ms.
+    Batched (several 30 s pieces at once) unless turned off in Settings or faster-whisper is too old."""
+    kw = dict(language=language, task=task, word_timestamps=True, vad_filter=True,
+              vad_parameters={"min_silence_duration_ms": 500},
+              beam_size=int(settings.get("whisper_beam", 5) or 5), multilingual=multilingual)
+    segments = info = None
+    if settings.get("whisper_batched", True):
+        try:
+            from faster_whisper import BatchedInferencePipeline
+            segments, info = BatchedInferencePipeline(model).transcribe(
+                pcm, batch_size=int(settings.get("whisper_batch_size", 8) or 8), **kw)
+        except ImportError:
+            segments = None  # faster-whisper older than 1.1: no batching
+    if segments is None:
+        segments, info = model.transcribe(pcm, condition_on_previous_text=False, **kw)
+    words: list[Word] = []
+    for seg in segments:  # generator: transcription happens while we iterate
+        for w in seg.words or []:
+            t = w.word.strip()
+            if t:
+                words.append((offset_ms + int(w.start * 1000), offset_ms + int(w.end * 1000), t))
+        if on_segment:
+            on_segment(seg.end)
+    words.sort(key=lambda w: w[0])
+    return words, info
+
+
 def _local(audio, duration_ms, settings, language, on_progress, cancel, subtitles="spoken"):
     name = settings.get("whisper_model", "small")
     chosen = None if language in (None, "", "auto") else language
@@ -131,32 +164,16 @@ def _local(audio, duration_ms, settings, language, on_progress, cancel, subtitle
         on_progress(0.0, "Loading Whisper 'small' to translate (distil models are English only)")
         model = _load_model(name, settings.get("whisper_device", "auto"))
     spoken = chosen or (heard[0] if heard else "")
-    kw = dict(language=chosen or (heard[0] if heard and not multilingual else None), task=task,
-              word_timestamps=True, vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
-              beam_size=int(settings.get("whisper_beam", 5) or 5), condition_on_previous_text=False)
-    segments = info = None
-    if settings.get("whisper_batched", True):
-        try:
-            from faster_whisper import BatchedInferencePipeline
-            batch = int(settings.get("whisper_batch_size", 8) or 8)
-            segments, info = BatchedInferencePipeline(model).transcribe(
-                pcm, batch_size=batch, multilingual=multilingual,
-                **{k: v for k, v in kw.items() if k != "condition_on_previous_text"})
-        except ImportError:
-            segments = None  # faster-whisper older than 1.1: no batching
-    if segments is None:
-        segments, info = model.transcribe(pcm, multilingual=multilingual, **kw)
     verb = "Translating" if task == "translate" else "Transcribing"
-    words: list[Word] = []
     total = max(1, duration_ms / 1000)
-    for seg in segments:  # generator: transcription happens while we iterate
+
+    def seg_done(end_s: float):
         if cancel.is_set():
             raise ffmpeg.Cancelled()
-        for w in seg.words or []:
-            t = w.word.strip()
-            if t:
-                words.append((int(w.start * 1000), int(w.end * 1000), t))
-        on_progress(min(0.999, seg.end / total), f"{verb} {int(seg.end // 60)}:{int(seg.end % 60):02d}")
+        on_progress(min(0.999, end_s / total), f"{verb} {int(end_s // 60)}:{int(end_s % 60):02d}")
+
+    words, info = whisper_words(model, pcm, settings, language=chosen or (heard[0] if heard and not multilingual else None),
+                                task=task, multilingual=multilingual, on_segment=seg_done)
     words.sort(key=lambda w: w[0])
     detected = info.language if info is not None else ""
     spoken = spoken or detected or (language or "en")

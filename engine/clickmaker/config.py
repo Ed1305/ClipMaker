@@ -49,6 +49,25 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "whisper_beam": 5,
     "subtitle_language": "en",         # en = English subtitles (other speech is translated) | spoken
     "parallel_clips": 0,               # clips tracked/rendered at once; 0 = from CPU threads
+    # OBS live link (obs-websocket, OBS 28+); password goes to keyring
+    "obs_enabled": False,
+    "obs_host": "127.0.0.1",
+    "obs_port": 4455,
+    "obs_auto": True,                  # make a project from every recording
+    "obs_live": True,                  # transcribe while OBS records
+    "obs_language": "auto",
+    "obs_recipe_id": "",
+    "obs_brand_kit_id": "",
+    "obs_max_clips": 0,
+    "obs_save": True,                  # save the clips to a folder when they're ready
+    "obs_save_dir": "",                # empty = <export folder>/OBS
+    "obs_save_quality": "1080",
+    "obs_export_count": 0,             # 0 = all clips
+    "obs_post": False,                 # schedule the best clips on the accounts below
+    "obs_post_accounts": [],
+    "obs_post_count": 3,
+    "obs_post_delay_min": 30,          # first post this long after the clips are ready
+    "obs_post_gap_min": 120,           # then one every this many minutes
     "encoder": "auto",                 # auto | amf | nvenc | qsv | cpu
     "codec": "h264",                   # h264 | hevc
     "export_quality": "uhd",           # 1080 | uhd | native
@@ -64,7 +83,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 }
 
 SECRET_KEYS = {"anthropic_api_key", "openai_api_key", "google_client_secret",
-               "tiktok_client_secret", "meta_app_secret"}
+               "tiktok_client_secret", "meta_app_secret", "obs_password"}
 
 
 def _settings_path() -> Path:
