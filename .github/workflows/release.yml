@@ -3,7 +3,7 @@
 # - Push a version tag (git tag v1.0.1 && git push origin v1.0.1): builds, then attaches the installer
 #   to a GitHub Release for that tag. The download page links to releases/latest, so it updates itself.
 # - Actions tab -> "Windows installer" -> Run workflow: builds only, the installer is kept as a run artifact.
-# - Pull requests that touch packaging: builds only, to catch breakage before a release.
+# - Pull requests that touch packaging, the engine or the app: builds only, to catch breakage before a release.
 #
 # Optional, to publish releases to a different (for example public) repository:
 #   repository variable RELEASE_REPO = owner/name, and secret RELEASE_TOKEN = a token that can write there.
@@ -18,7 +18,9 @@ on:
       - ".github/workflows/release.yml"
       - "packaging/**"
       - "app/package.json"
-      - "engine/requirements.txt"
+      - "engine/**"
+      - "app/src/**"
+      - "app/electron/**"
 
 permissions:
   contents: write

@@ -31,6 +31,13 @@ def _set_stage(pid: str, stage: str, frac: float = 0.0, detail: str = ""):
                                 "updated_at": db.now(), "error": None})
 
 
+def subtitles_for(p: dict, settings: dict) -> str:
+    """'en' = English subtitles (Whisper translates other languages), 'spoken' = same as the speech."""
+    cur = db.jload(p.get("curation_json"), {}) or {}
+    v = cur.get("subtitles") or settings.get("subtitle_language") or "spoken"
+    return "en" if v == "en" else "spoken"
+
+
 def project(pid: str) -> dict:
     p = db.one("SELECT * FROM projects WHERE id=?", [pid])
     if not p:
@@ -106,17 +113,20 @@ def process(pid: str, job_id: str, cancel, reprompt: bool = False) -> dict:
         if not have_words:
             words: list = []
             lang = p["language"] or "auto"
+            spoken = lang
+            subs = subtitles_for(p, settings)
             if p.get("srt_path"):
                 _set_stage(pid, "transcribe", 0.5, "Reading your SRT")
                 words = transcribe.parse_srt(p["srt_path"])
             elif p["has_audio"]:
                 tick = _Throttle(lambda f, d: _set_stage(pid, "transcribe", f, d))
-                words, lang = transcribe.transcribe(audio, p["duration_ms"], settings, lang,
-                                                    lambda f, d: tick(f, d), cancel)
+                words, lang, spoken = transcribe.transcribe(audio, p["duration_ms"], settings, lang,
+                                                            lambda f, d: tick(f, d), cancel, subs)
             db.x("DELETE FROM words WHERE project_id=?", [pid])
             db.many("INSERT INTO words(project_id,idx,start_ms,end_ms,text) VALUES(?,?,?,?,?)",
                     [(pid, i, s, e, t) for i, (s, e, t) in enumerate(words)])
-            db.update("projects", pid, {"language": lang})
+            cur = {**cur, "spoken_language": spoken, "translated": bool(words) and lang != spoken}
+            db.update("projects", pid, {"language": lang, "curation_json": db.jdump(cur)})
             (pdir / "transcript.srt").write_text(captions.build_srt(words), "utf-8")
 
     p = project(pid)
@@ -149,6 +159,11 @@ def process(pid: str, job_id: str, cancel, reprompt: bool = False) -> dict:
 
     ropts = render_opts(p)
     tg = ropts["toggles"]
+    if cur.get("translated") and (tg.get("filler_removal") or tg.get("silence_removal")):
+        # translated words don't line up with the speech word for word, so cutting on them would cut
+        # the preacher mid-sentence
+        tg = {**tg, "filler_removal": False, "silence_removal": False}
+        note = (note + " " if note else "") + "Filler and pause removal skipped: subtitles are translated."
     run_id = db.new_id("run_")
     keep = db.q("SELECT id FROM clips WHERE project_id=? AND (reaction='liked' OR edit_json IS NOT NULL)", [pid])
     keep_ids = {k["id"] for k in keep}
@@ -176,29 +191,73 @@ def process(pid: str, job_id: str, cancel, reprompt: bool = False) -> dict:
             "edit_json": None, "preview_path": None, "thumb_path": None, "preview_status": "pending",
             "created_at": db.now(), "updated_at": db.now()})
 
-    # 4. refine: subject tracking per clip ---------------------------------
-    for i, cid in enumerate(new_ids):
-        if cancel.is_set():
-            raise ffmpeg.Cancelled()
-        _set_stage(pid, "refine", i / max(1, len(new_ids)), f"Tracking speakers in clip {i + 1}/{len(new_ids)}")
-        clip = db.one("SELECT * FROM clips WHERE id=?", [cid])
-        ensure_track(p, clip, cancel)
+    # 4. refine: subject tracking per clip, then 5. previews. Each clip is its own FFmpeg/OpenCV job,
+    # so a few run side by side: one job alone leaves most cores idle while it waits on decode or encode.
+    workers = parallel_jobs(settings, len(new_ids))
+    _set_stage(pid, "refine", 0, f"Tracking speakers in {len(new_ids)} clips")
 
-    # 5. previews ----------------------------------------------------------
-    for i, cid in enumerate(new_ids):
-        if cancel.is_set():
-            raise ffmpeg.Cancelled()
-        base = i / max(1, len(new_ids))
-        tick = _Throttle(lambda f, b=base: _set_stage(pid, "render", b + f / max(1, len(new_ids)),
-                                                       f"Rendering preview {i + 1}/{len(new_ids)}"))
+    def track(cid):
+        ensure_track(p, db.one("SELECT * FROM clips WHERE id=?", [cid]), cancel)
+
+    _each(new_ids, workers, track, cancel,
+          lambda k: _set_stage(pid, "refine", k / max(1, len(new_ids)), f"Tracked speakers in {k}/{len(new_ids)} clips"))
+
+    _set_stage(pid, "render", 0, f"Rendering {len(new_ids)} previews")
+    done = {"n": 0}
+
+    def preview(cid):
         try:
-            render_preview(cid, cancel, tick)
+            render_preview(cid, cancel)
         except ffmpeg.Cancelled:
             raise
         except Exception as e:  # one bad clip shouldn't sink the project
             db.update("clips", cid, {"preview_status": "failed", "reason": f"Preview failed: {str(e)[:300]}"})
+
+    _each(new_ids, workers, preview, cancel,
+          lambda k: _set_stage(pid, "render", k / max(1, len(new_ids)), f"Rendered {k}/{len(new_ids)} previews"))
     _set_stage(pid, "complete", 1.0, note or f"{len(new_ids)} clips ready")
     return {"clips": len(new_ids), "note": note}
+
+
+def parallel_jobs(settings: dict, n: int) -> int:
+    """How many clips to track/render at once: 2 on 4-7 threads, 3 on 8+, or the user's setting."""
+    import os
+    want = int(settings.get("parallel_clips", 0) or 0)
+    if want <= 0:
+        cpus = os.cpu_count() or 2
+        want = 3 if cpus >= 8 else 2 if cpus >= 4 else 1
+    return max(1, min(want, n or 1))
+
+
+def _each(ids: list[str], workers: int, fn, cancel, on_done) -> None:
+    """Run fn(id) for every id on `workers` threads; on_done(count) after each one. Re-raises the first
+    error (Cancelled included) once running jobs stop, and doesn't start new ones after it."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    if not ids:
+        return
+    if workers <= 1:
+        for k, cid in enumerate(ids, 1):
+            if cancel.is_set():
+                raise ffmpeg.Cancelled()
+            fn(cid)
+            on_done(k)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        def guarded(cid):
+            if cancel.is_set():
+                raise ffmpeg.Cancelled()
+            return fn(cid)
+        futs = [ex.submit(guarded, cid) for cid in ids]
+        k = 0
+        try:
+            for f in as_completed(futs):
+                f.result()
+                k += 1
+                on_done(k)
+        except BaseException:
+            for f in futs:
+                f.cancel()
+            raise
 
 
 def ensure_track(p: dict, clip: dict, cancel=None) -> dict:

@@ -18,11 +18,14 @@ class TranscribeError(RuntimeError):
 
 
 def transcribe(audio: Path, duration_ms: int, settings: dict, language: str | None,
-               on_progress: Callable[[float, str], None], cancel: threading.Event) -> tuple[list[Word], str]:
+               on_progress: Callable[[float, str], None], cancel: threading.Event,
+               subtitles: str = "spoken") -> tuple[list[Word], str, str]:
+    """Returns (words, language of the words, spoken language). With subtitles="en", speech that
+    isn't English comes back translated to English by Whisper, so the words are English."""
     mode = settings.get("transcriber", "local")
     if mode == "openai":
-        return _openai(audio, duration_ms, settings, language, on_progress, cancel)
-    return _local(audio, duration_ms, settings, language, on_progress, cancel)
+        return _openai(audio, duration_ms, settings, language, on_progress, cancel, subtitles)
+    return _local(audio, duration_ms, settings, language, on_progress, cancel, subtitles)
 
 
 # ------------------------------------------------------------------ local
@@ -70,13 +73,80 @@ def _pcm16k(audio: Path):
     return np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32768.0
 
 
-def _local(audio, duration_ms, settings, language, on_progress, cancel):
-    on_progress(0.0, f"Loading Whisper '{settings.get('whisper_model', 'small')}' (first run downloads it)")
-    model = _load_model(settings.get("whisper_model", "small"), settings.get("whisper_device", "auto"))
-    segments, info = model.transcribe(
-        _pcm16k(audio), language=None if language in (None, "", "auto") else language,
-        word_timestamps=True, vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
-        beam_size=5, condition_on_previous_text=False)
+def detect_spoken(model, pcm, windows: int = 8) -> tuple[str, list[str]]:
+    """Whisper's own language detection only listens to the first 30 seconds, which in a church service
+    may be a song or an interpreter. Listen to up to `windows` 30 s windows spread over the whole
+    recording (skipping quiet ones) and return the most common language plus every language heard."""
+    import numpy as np
+    sr, win = 16000, 30 * 16000
+    n = len(pcm)
+    if n <= win:
+        starts = [0]
+    else:
+        k = max(1, min(windows, n // win))
+        starts = [int(i * (n - win) / max(1, k - 1)) for i in range(k)] if k > 1 else [(n - win) // 2]
+    votes: list[str] = []
+    for st in starts:
+        chunk = pcm[st:st + win]
+        if len(chunk) < sr * 5 or float(np.sqrt(np.mean(chunk ** 2))) < 0.005:
+            continue  # silence: nothing to hear
+        try:
+            lang, prob, _ = model.detect_language(audio=chunk)
+        except Exception:
+            continue
+        if prob >= 0.5:
+            votes.append(lang)
+    if not votes:
+        return "", []
+    top = max(set(votes), key=votes.count)
+    return top, sorted(set(votes), key=lambda x: -votes.count(x))
+
+
+def plan_task(subtitles: str, chosen: str | None, heard: list[str]) -> tuple[str, bool]:
+    """(task, multilingual) for Whisper. English subtitles translate anything that isn't English;
+    when more than one language is heard (preacher + interpreter) each 30 s piece is detected on its own."""
+    if subtitles != "en":
+        return "transcribe", False
+    if chosen and chosen not in ("auto", ""):
+        return ("transcribe", False) if chosen == "en" else ("translate", False)
+    if heard == ["en"]:
+        return "transcribe", False
+    return "translate", len(heard) > 1
+
+
+def _local(audio, duration_ms, settings, language, on_progress, cancel, subtitles="spoken"):
+    name = settings.get("whisper_model", "small")
+    chosen = None if language in (None, "", "auto") else language
+    on_progress(0.0, f"Loading Whisper '{name}' (first run downloads it)")
+    pcm = _pcm16k(audio)
+    model = _load_model(name, settings.get("whisper_device", "auto"))
+    heard: list[str] = [chosen] if chosen else []
+    if subtitles == "en" and not chosen:
+        on_progress(0.0, "Listening for the spoken language")
+        top, heard = detect_spoken(model, pcm)
+    task, multilingual = plan_task(subtitles, chosen, heard)
+    if task == "translate" and name.startswith("distil"):
+        # distil-* models only know English and can't translate: use the multilingual 'small' for this one
+        name = "small"
+        on_progress(0.0, "Loading Whisper 'small' to translate (distil models are English only)")
+        model = _load_model(name, settings.get("whisper_device", "auto"))
+    spoken = chosen or (heard[0] if heard else "")
+    kw = dict(language=chosen or (heard[0] if heard and not multilingual else None), task=task,
+              word_timestamps=True, vad_filter=True, vad_parameters={"min_silence_duration_ms": 500},
+              beam_size=int(settings.get("whisper_beam", 5) or 5), condition_on_previous_text=False)
+    segments = info = None
+    if settings.get("whisper_batched", True):
+        try:
+            from faster_whisper import BatchedInferencePipeline
+            batch = int(settings.get("whisper_batch_size", 8) or 8)
+            segments, info = BatchedInferencePipeline(model).transcribe(
+                pcm, batch_size=batch, multilingual=multilingual,
+                **{k: v for k, v in kw.items() if k != "condition_on_previous_text"})
+        except ImportError:
+            segments = None  # faster-whisper older than 1.1: no batching
+    if segments is None:
+        segments, info = model.transcribe(pcm, multilingual=multilingual, **kw)
+    verb = "Translating" if task == "translate" else "Transcribing"
     words: list[Word] = []
     total = max(1, duration_ms / 1000)
     for seg in segments:  # generator: transcription happens while we iterate
@@ -86,16 +156,22 @@ def _local(audio, duration_ms, settings, language, on_progress, cancel):
             t = w.word.strip()
             if t:
                 words.append((int(w.start * 1000), int(w.end * 1000), t))
-        on_progress(min(0.999, seg.end / total), f"Transcribing {int(seg.end // 60)}:{int(seg.end % 60):02d}")
-    return words, info.language or (language or "en")
+        on_progress(min(0.999, seg.end / total), f"{verb} {int(seg.end // 60)}:{int(seg.end % 60):02d}")
+    words.sort(key=lambda w: w[0])
+    detected = info.language if info is not None else ""
+    spoken = spoken or detected or (language or "en")
+    return words, ("en" if task == "translate" else spoken), spoken
 
 
 # ------------------------------------------------------------------ openai
-def _openai(audio, duration_ms, settings, language, on_progress, cancel):
+def _openai(audio, duration_ms, settings, language, on_progress, cancel, subtitles="spoken"):
     import httpx
     key = config.get_secret("openai_api_key")
     if not key:
         raise TranscribeError("OpenAI transcription selected but no OpenAI API key in Settings.")
+    # OpenAI's translations endpoint gives English text per segment (no word times); used when English
+    # subtitles are wanted and the speech isn't English (or we don't know)
+    translate = subtitles == "en" and language not in ("en",)
     work = audio.parent / "asr_chunks"
     work.mkdir(exist_ok=True)
     for old in work.glob("*.mp3"):
@@ -107,34 +183,61 @@ def _openai(audio, duration_ms, settings, language, on_progress, cancel):
         raise TranscribeError("Could not split audio for upload.")
     chunks = sorted(work.glob("c*.mp3"))
     words: list[Word] = []
-    lang = language or "en"
+    lang = language if language and language != "auto" else ""
     with httpx.Client(timeout=600) as cli:
         for i, c in enumerate(chunks):
             if cancel.is_set():
                 raise ffmpeg.Cancelled()
             on_progress(i / max(1, len(chunks)), f"Uploading chunk {i + 1}/{len(chunks)} to OpenAI")
-            data = [("model", "whisper-1"), ("response_format", "verbose_json"),
-                    ("timestamp_granularities[]", "word")]
-            if language and language != "auto":
-                data.append(("language", language))
+            if translate:
+                url = "https://api.openai.com/v1/audio/translations"
+                data = [("model", "whisper-1"), ("response_format", "verbose_json")]
+            else:
+                url = "https://api.openai.com/v1/audio/transcriptions"
+                data = [("model", "whisper-1"), ("response_format", "verbose_json"),
+                        ("timestamp_granularities[]", "word")]
+                if language and language != "auto":
+                    data.append(("language", language))
             for attempt in range(3):
                 with open(c, "rb") as fh:
-                    resp = cli.post("https://api.openai.com/v1/audio/transcriptions",
-                                    headers={"Authorization": f"Bearer {key}"},
+                    resp = cli.post(url, headers={"Authorization": f"Bearer {key}"},
                                     data=data, files={"file": (c.name, fh, "audio/mpeg")})
                 if resp.status_code < 500:
                     break
             if resp.status_code != 200:
                 raise TranscribeError(f"OpenAI transcription failed ({resp.status_code}): {resp.text[:300]}")
             js = resp.json()
-            lang = js.get("language", lang)
+            if not translate:
+                lang = js.get("language", lang)
             off = i * 600_000
+            if translate:
+                for sgm in js.get("segments", []):
+                    words.extend(_spread(off + int(sgm["start"] * 1000), off + int(sgm["end"] * 1000),
+                                         str(sgm.get("text", ""))))
+                continue
             for w in js.get("words", []):
                 t = str(w.get("word", "")).strip()
                 if t:
                     words.append((off + int(w["start"] * 1000), off + int(w["end"] * 1000), t))
     lang_map = {"english": "en", "french": "fr", "spanish": "es", "portuguese": "pt", "german": "de"}
-    return words, lang_map.get(str(lang).lower(), str(lang)[:5])
+    spoken = lang_map.get(str(lang).lower(), str(lang)[:5]) or ("" if translate else "en")
+    return words, ("en" if translate else spoken), spoken
+
+
+def _spread(a: int, b: int, text: str) -> list[Word]:
+    """Words of a cue spread across its duration, weighted by length (cues have no word times)."""
+    toks = re.sub(r"<[^>]+>|\{[^}]+\}", "", text).split()
+    if not toks or b <= a:
+        return []
+    weights = [len(t) + 2 for t in toks]
+    tot = sum(weights)
+    out: list[Word] = []
+    t = float(a)
+    for tok, wgt in zip(toks, weights):
+        d = (b - a) * wgt / tot
+        out.append((int(t), int(t + d), tok))
+        t += d
+    return out
 
 
 # ------------------------------------------------------------------ srt
@@ -157,17 +260,7 @@ def parse_srt(path: str) -> list[Word]:
                 continue
             a, b = _ms(*m.groups()[:4]), _ms(*m.groups()[4:])
             text = " ".join(lines[i + 1:])
-            text = re.sub(r"<[^>]+>|\{[^}]+\}", "", text)
-            toks = text.split()
-            if not toks or b <= a:
-                break
-            weights = [len(t) + 2 for t in toks]
-            tot = sum(weights)
-            t = a
-            for tok, wgt in zip(toks, weights):
-                d = (b - a) * wgt / tot
-                words.append((int(t), int(t + d), tok))
-                t += d
+            words.extend(_spread(a, b, text))
             break
     words.sort()
     return words

@@ -29,6 +29,7 @@ export default function NewProject() {
   const [aspect, setAspect] = useState("9:16");
   const [layout, setLayout] = useState("auto");
   const [lang, setLang] = useState("auto");
+  const [subs, setSubs] = useState("en");
   const [maxClips, setMaxClips] = useState(0);
   const [keywords, setKeywords] = useState("");
   const [useRange, setUseRange] = useState(false);
@@ -47,6 +48,7 @@ export default function NewProject() {
     setRange([0, Math.floor(state.probe.duration_ms / 1000)]);
     Promise.all([api.recipes(), api.brandKits(), api.settings()]).then(([r, k, s]) => {
       setRecipes(r); setKits(k); setSettings(s);
+      setSubs(s.subtitle_language === "spoken" ? "spoken" : "en");
       const def = r.find((x) => x.is_default) || r[0];
       if (def) applyRecipe(def);
       setKitId((k.find((x) => x.is_default) || k[0])?.id || "");
@@ -69,7 +71,7 @@ export default function NewProject() {
 
   const body = () => ({
     path: state!.path, title, language: lang, recipe_id: recipeId, brand_kit_id: kitId, srt_path: srt,
-    curation: { model, genre, clip_length: length, prompt, max_clips: maxClips, range: useRange ? range : null,
+    curation: { subtitles: subs, model, genre, clip_length: length, prompt, max_clips: maxClips, range: useRange ? range : null,
       topic_keywords: keywords.split(",").map((s) => s.trim()).filter(Boolean) },
     render: { aspect, layout, toggles },
   });
@@ -148,6 +150,9 @@ export default function NewProject() {
             <Field label="Layout"><Select value={layout} onChange={setLayout} options={[["auto", "Auto (AI chooses per clip)"], ["fill", "Fill (follow speaker)"], ["split", "Split (two speakers)"], ["fit", "Fit (blurred background)"]]} /></Field>
             <Field label="Brand kit"><Select value={kitId} onChange={setKitId} options={kits.map((k) => [k.id, k.name] as [string, string])} /></Field>
             <Field label="Spoken language"><Select value={lang} onChange={setLang} options={LANGS} /></Field>
+            <Field label="Subtitles" hint={subs === "en" ? "Speech in another language is translated to English by Whisper. A mix (preacher and interpreter) works too." : undefined}>
+              <Select value={subs} onChange={setSubs} options={[["en", "English (translated if needed)"], ["spoken", "Same as the spoken language"]]} />
+            </Field>
             <div className="divide-y divide-ink-800">
               <Toggle checked={toggles.captions} onChange={set("captions")} label="Animated captions" />
               <Toggle checked={toggles.hook} onChange={set("hook")} label="Hook title (first 3s)" />

@@ -277,12 +277,10 @@ def ai(words: list[Word], duration_ms: int, energy: list[float], prefs: dict, se
             back -= 1
         i = max(i + 1, back)
     span_total = sum(sents[b]["end"] - sents[a]["start"] for a, b in windows) or 1
-    cands: list[dict] = []
-    for wi, (a, b) in enumerate(windows):
+    def read_window(a: int, b: int) -> list[dict]:
         if cancel.is_set():
             from .ffmpeg import Cancelled
             raise Cancelled()
-        on_progress(wi / len(windows), f"AI reading part {wi + 1} of {len(windows)}")
         frac = (sents[b]["end"] - sents[a]["start"]) / span_total
         k = max(2, math.ceil(n_target * frac * 1.6))
         lines = "\n".join(f"S{x} [{_fmt(sents[x]['start'])}] {sents[x]['text']}" for x in range(a, b + 1))
@@ -300,6 +298,7 @@ JSON shape:
 
 TRANSCRIPT:
 {lines}"""
+        out: list[dict] = []
         try:
             js = llm.complete_json(settings, SYSTEM, user)
         except llm.LLMError as e:
@@ -319,7 +318,7 @@ TRANSCRIPT:
             if not prompt:
                 sc["relevance"] = 0
             tags = [("#" + t.lstrip("#").replace(" ", "")) for t in (c.get("hashtags") or []) if str(t).strip()][:6]
-            cands.append({
+            out.append({
                 "ranges": [[sents[s0]["start"], sents[s1]["end"]]],
                 "title": str(c.get("title") or _title_from(sents[s0]["text"]))[:120],
                 "hook_text": str(c.get("hook_text") or "")[:80],
@@ -327,6 +326,23 @@ TRANSCRIPT:
                 "hashtags": tags or ["#shorts"], "scores": sc, "reason": str(c.get("reason") or "")[:300],
                 "score": total_score(sc, bool(prompt)),
             })
+        return out
+
+    # windows are independent requests: send a few at once (Ollama runs one at a time on this PC anyway)
+    from concurrent.futures import ThreadPoolExecutor
+    workers = 1 if settings.get("ai_provider") == "ollama" else min(3, len(windows))
+    on_progress(0.0, f"AI reading {len(windows)} part{'s' if len(windows) != 1 else ''} of the transcript")
+    cands: list[dict] = []
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [ex.submit(read_window, a, b) for a, b in windows]
+        try:
+            for wi, f in enumerate(futs):
+                cands.extend(f.result())
+                on_progress((wi + 1) / len(windows), f"AI read part {wi + 1} of {len(windows)}")
+        except BaseException:
+            for f in futs:
+                f.cancel()  # don't send the parts that haven't started yet
+            raise
     on_progress(1.0, "Ranking clips")
     if not cands:
         return heuristic(words, duration_ms, energy, prefs)

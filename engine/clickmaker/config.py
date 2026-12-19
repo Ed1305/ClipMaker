@@ -44,6 +44,11 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "transcriber": "local",            # local | openai
     "whisper_model": "small",          # tiny base small medium large-v3 distil-large-v3
     "whisper_device": "auto",          # auto | cpu | cuda
+    "whisper_batched": True,           # batch 30 s pieces through Whisper together (much faster on CPU)
+    "whisper_batch_size": 8,
+    "whisper_beam": 5,
+    "subtitle_language": "en",         # en = English subtitles (other speech is translated) | spoken
+    "parallel_clips": 0,               # clips tracked/rendered at once; 0 = from CPU threads
     "encoder": "auto",                 # auto | amf | nvenc | qsv | cpu
     "codec": "h264",                   # h264 | hevc
     "export_quality": "uhd",           # 1080 | uhd | native

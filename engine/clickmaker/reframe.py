@@ -3,6 +3,7 @@ sources), then turned into a smooth camera path or a two-speaker split."""
 from __future__ import annotations
 
 import subprocess
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -12,11 +13,12 @@ from . import config, ffmpeg
 SAMPLE_FPS = 3
 ANALYSIS_W = 640
 
-_detectors: dict = {}
+_tls = threading.local()  # OpenCV detectors aren't safe to share: clips are tracked on several threads
 
 
 def _detector(w: int, h: int):
     import cv2
+    _detectors = _tls.__dict__.setdefault("detectors", {})
     yunet = config.DATA_DIR / "models" / "face_detection_yunet_2023mar.onnx"
     if not yunet.exists():  # the installer ships a copy next to the engine
         yunet = Path(__file__).resolve().parent.parent / "models" / yunet.name
