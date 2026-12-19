@@ -51,29 +51,7 @@ EN_LONG = [
 ]
 STOP = {"the", "and", "is", "of", "to", "we", "you", "he", "it", "in", "a", "god", "lord", "faith", "his", "for", "us",
         "not", "that", "do", "are", "this", "our", "my", "your", "will", "be", "all"}
-FR_FR_LONG = [
-    "Ouvrez vos bibles au livre des Psaumes, chapitre cent seize. Le psalmiste se demande comment il pourrait "
-    "rendre au Seigneur tous ses bienfaits. Il a été sauvé de la mort, ses yeux ont été sauvés des larmes. "
-    "Et vous, qu'est-ce que Dieu a fait pour vous cette année ? Prenez un moment pour vous en souvenir.",
-    "Beaucoup de gens attendent d'avoir tout compris avant d'avancer. Mais la Bible nous montre des hommes et des "
-    "femmes qui ont marché sans voir le chemin. Pierre est sorti du bateau. Ruth a quitté son pays. "
-    "Marie a dit oui à l'ange. Leur obéissance est venue avant leur compréhension.",
-    "Quand vous traversez une saison difficile, souvenez-vous que la nuit ne dure pas pour toujours. "
-    "Les pleurs peuvent durer une nuit, mais la joie vient le matin. Votre famille, votre travail, votre santé, "
-    "remettez tout entre les mains de celui qui ne dort jamais. Amen.",
-]
-EN_LONG = [
-    "Open your bibles to the book of Psalms, chapter one hundred and sixteen. The psalmist asks how he could ever "
-    "repay the Lord for all his goodness. He was saved from death, his eyes were saved from tears. "
-    "And you, what has God done for you this year? Take a moment to remember it.",
-    "Many people wait until they understand everything before they move forward. But the Bible shows us men and "
-    "women who walked without seeing the road. Peter stepped out of the boat. Ruth left her country. "
-    "Mary said yes to the angel. Their obedience came before their understanding.",
-    "When you go through a hard season, remember that the night does not last forever. Weeping may last for a "
-    "night, but joy comes in the morning. Your family, your work, your health, put everything in the hands of "
-    "the one who never sleeps. Amen.",
-]
-STOP = {"le", "la", "les", "et", "est", "de", "des", "nous", "vous", "il", "ne", "pas", "que", "qui", "dans", "foi"}
+FR_STOP = {"le", "la", "les", "et", "est", "de", "des", "nous", "vous", "il", "ne", "pas", "que", "qui", "dans", "foi"}
 
 
 def tts(text: str, voice: str, out: Path) -> Path:
