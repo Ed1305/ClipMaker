@@ -121,12 +121,13 @@ def plan_task(subtitles: str, chosen: str | None, heard: list[str]) -> tuple[str
 def whisper_words(model, pcm, settings: dict, *, language: str | None, task: str, multilingual: bool,
                   offset_ms: int = 0, on_segment: Callable[[float], None] | None = None):
     """Run Whisper over 16 kHz samples. Returns (words, info); word times are offset by offset_ms.
-    Batched (several 30 s pieces at once) unless turned off in Settings or faster-whisper is too old."""
+    One piece at a time by default; the batched pipeline is faster but lost about a third of the words in
+    our CI check (packaging/whisper_check.py --bench), so it's opt-in (settings whisper_batched)."""
     kw = dict(language=language, task=task, word_timestamps=True, vad_filter=True,
               vad_parameters={"min_silence_duration_ms": 500},
               beam_size=int(settings.get("whisper_beam", 5) or 5), multilingual=multilingual)
     segments = info = None
-    if settings.get("whisper_batched", True):
+    if settings.get("whisper_batched", False):
         try:
             from faster_whisper import BatchedInferencePipeline
             segments, info = BatchedInferencePipeline(model).transcribe(

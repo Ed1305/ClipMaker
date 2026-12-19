@@ -69,7 +69,9 @@ export default function SettingsPage() {
             <Select value={s.whisper_model} onChange={set("whisper_model")} options={[["tiny", "tiny (fastest)"], ["base", "base"], ["small", "small (recommended)"], ["medium", "medium (better translation)"], ["distil-large-v3", "distil-large-v3 (English speech only)"], ["large-v3", "large-v3 (best, slowest)"]]} />
           </Field>
           <Field label="Device"><Select value={s.whisper_device} onChange={set("whisper_device")} options={[["auto", "Auto"], ["cpu", "CPU"], ["cuda", "NVIDIA GPU (CUDA)"]]} /></Field>
-          <div className="col-span-2"><Toggle checked={s.whisper_batched} onChange={set("whisper_batched")} label="Fast transcription (batched)" hint="Sends several 30-second pieces through Whisper at once. Several times faster on the CPU; turn off only if your PC runs out of memory." /></div>
+          <Field label="Speed" hint="Faster skips Whisper's search for the best wording (about 1.4× quicker, slightly less accurate).">
+            <Select value={String(s.whisper_beam)} onChange={(v) => set("whisper_beam")(Number(v))} options={[["5", "Accurate"], ["1", "Faster"]]} />
+          </Field>
         </div> : <>
           <Secret label="OpenAI API key" value={s.openai_api_key} onChange={set("openai_api_key")} hint="Uses whisper-1 with word timestamps. Audio is uploaded in 10-minute chunks." />
         </>}
