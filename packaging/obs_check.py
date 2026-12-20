@@ -1,14 +1,19 @@
 """End-to-end check of the OBS live link against a stand-in obs-websocket v5 server (runs in CI).
 
-    python packaging/obs_check.py [engine_dir]
+    python packaging/obs_check.py [engine_dir] [--source video.mp4] [--stub-whisper]
 
-Makes a ~3 minute spoken test video, "records" it into a growing MKV in real time while the stand-in OBS
-reports recording, checks that ClipMaker connects with the password, transcribes while recording, takes
-sermon marks, and after the stop makes a project, saves clips and schedules posts. Needs espeak-ng,
-the Python package `websockets` (only for the stand-in server) and internet for the Whisper tiny model."""
+The stand-in OBS goes live (StreamStateChanged) without recording. ClipMaker must ask it to StartRecord;
+the stand-in then writes a growing MKV in real time from a ~3 minute spoken test video. The check takes
+sermon marks, ends the stream, and expects ClipMaker to StopRecord, transcribe live, make a project, save
+clips and schedule posts. Needs espeak-ng (unless --source), the Python package `websockets` (only for the
+stand-in server) and internet for the Whisper tiny model (unless --stub-whisper, for machines without it)."""
 import asyncio, json, os, shutil, subprocess, sys, tempfile, threading, time
 from pathlib import Path
-ENGINE = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "engine").resolve()
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+SOURCE = sys.argv[sys.argv.index("--source") + 1] if "--source" in sys.argv else None
+if SOURCE in ARGS:
+    ARGS.remove(SOURCE)
+ENGINE = Path(ARGS[0] if ARGS else Path(__file__).resolve().parent.parent / "engine").resolve()
 sys.path.insert(0, str(ENGINE))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 REC_S = 180
@@ -16,24 +21,48 @@ import websockets
 from clickmaker import config
 data = tempfile.mkdtemp()
 config.set_data_dir(data)
-from clickmaker import db, obs, ffmpeg
+from clickmaker import db, obs, ffmpeg, transcribe
 from whisper_check import FR_LONG, EN_LONG, tts, concat
 db.init()
+if "--stub-whisper" in sys.argv:
+    transcribe._load_model = lambda name, device: object()
+    transcribe.detect_spoken = lambda model, pcm, windows=8: ("fr", ["fr"])
+    def _fake(model, pcm, settings, *, language, task, multilingual, offset_ms=0, on_segment=None):
+        n = int(len(pcm) / 16000 / 0.5)
+        class I: language = "fr"
+        return [(offset_ms + i * 500, offset_ms + i * 500 + 400, "faith" + ("." if i % 9 == 8 else "")) for i in range(n)], I()
+    transcribe.whisper_words = _fake
 recdir = tempfile.mkdtemp()
 PASSWORD = "hunter2"
 obs.LIVE_CHUNK_MS = 30_000
 
 # ---- a spoken test video, longer than the recording
-work = Path(tempfile.mkdtemp())
 ff = ffmpeg.ffmpeg_bin()
-parts = [tts(t, v, work / f"p{i}.wav") for i, (t, v) in enumerate(zip(FR_LONG + EN_LONG, ["fr"] * 3 + ["en"] * 3))]
-speech = concat(ff, parts, work / "speech.flac", repeat=3)
-SRC = str(work / "service.mp4")
-subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30:duration={REC_S + 30}",
-                "-i", str(speech), "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-pix_fmt", "yuv420p",
-                "-c:a", "aac", SRC], check=True)
+if SOURCE:
+    SRC = SOURCE
+else:
+    work = Path(tempfile.mkdtemp())
+    parts = [tts(t, v, work / f"p{i}.wav") for i, (t, v) in enumerate(zip(FR_LONG + EN_LONG, ["fr"] * 3 + ["en"] * 3))]
+    speech = concat(ff, parts, work / "speech.flac", repeat=3)
+    SRC = str(work / "service.mp4")
+    subprocess.run([ff, "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=size=1280x720:rate=30:duration={REC_S + 30}",
+                    "-i", str(speech), "-shortest", "-c:v", "libx264", "-preset", "ultrafast", "-g", "60", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", SRC], check=True)
 # ---- fake OBS
-state = {"active": False, "start": 0.0, "path": None, "proc": None}
+state = {"active": False, "start": 0.0, "path": None, "proc": None, "streaming": False, "requests": []}
+path = os.path.join(recdir, "2026-12-20 10-00-00.mkv")
+
+
+def start_record():
+    state["proc"] = subprocess.Popen([ff, "-v", "error", "-y", "-re", "-i", SRC, "-c", "copy", path], stdin=subprocess.PIPE)
+    state.update(active=True, start=time.time(), path=path)
+    return {"outputActive": True, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED", "outputPath": None}
+
+
+def stop_record():
+    state["proc"].communicate(b"q", timeout=60)  # ffmpeg finishes the file cleanly, like OBS
+    state["active"] = False
+    return {"outputActive": False, "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPED", "outputPath": path}
 clients = set()
 async def handler(ws):
     salt, challenge = "s4lt", "ch4ll"
@@ -55,14 +84,21 @@ async def handler(ws):
             elif rt == "GetRecordStatus":
                 resp = {"outputActive": state["active"], "outputDuration": int((time.time() - state["start"]) * 1000) if state["active"] else 0}
             elif rt == "GetRecordDirectory": resp = {"recordDirectory": recdir}
+            elif rt == "GetStreamStatus": resp = {"outputActive": state["streaming"]}
+            ev = None
+            if rt in ("StartRecord", "StopRecord"):
+                state["requests"].append(rt)
+                ev = start_record() if rt == "StartRecord" else stop_record()
             await ws.send(json.dumps({"op": 7, "d": {"requestType": rt, "requestId": d["requestId"],
                                                      "requestStatus": {"result": True, "code": 100}, "responseData": resp}}))
+            if ev:
+                await event(ev)
     finally:
         clients.discard(ws)
 
-async def event(data):
+async def event(data, kind="RecordStateChanged"):
     for c in list(clients):
-        await c.send(json.dumps({"op": 5, "d": {"eventType": "RecordStateChanged", "eventIntent": 64, "eventData": data}}))
+        await c.send(json.dumps({"op": 5, "d": {"eventType": kind, "eventIntent": 64, "eventData": data}}))
 
 loop = asyncio.new_event_loop()
 async def serve():
@@ -85,20 +121,18 @@ for _ in range(30):
 print("link:", link.status()["state"], link.obs_version, link.error)
 assert link.state == "connected"
 
-# start recording: ffmpeg writes a growing file in real time
-path = os.path.join(recdir, "2026-12-20 10-00-00.mkv")
-args = [ff, "-v", "error", "-y", "-re", "-i", SRC, "-t", str(REC_S), "-c", "copy"]
-state["proc"] = subprocess.Popen(args + [path])
-state.update(active=True, start=time.time(), path=path)
-asyncio.run_coroutine_threadsafe(event({"outputActive": True, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED", "outputPath": None}), loop)
-time.sleep(4)
+# go live: no recording; ClipMaker has to start one
+state["streaming"] = True
+asyncio.run_coroutine_threadsafe(event({"outputActive": True, "outputState": "OBS_WEBSOCKET_OUTPUT_STARTED"}, "StreamStateChanged"), loop)
+time.sleep(5)
+print("requests after going live:", state["requests"])
 print("session:", link.status()["session"])
-time.sleep(6); print("mark start", link.mark("start"))
+time.sleep(5); print("mark start", link.mark("start"))
 time.sleep(REC_S - 20); print("mark end", link.mark("end"))
-state["proc"].wait()
+time.sleep(10)
 print("live before stop:", json.dumps({k: v for k, v in link.status()["session"].items() if k in ("live", "transcribed_ms", "words", "message")}))
-state["active"] = False
-asyncio.run_coroutine_threadsafe(event({"outputActive": False, "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPED", "outputPath": path}), loop)
+state["streaming"] = False
+asyncio.run_coroutine_threadsafe(event({"outputActive": False, "outputState": "OBS_WEBSOCKET_OUTPUT_STOPPED"}, "StreamStateChanged"), loop)
 last = None
 deadline = time.time() + 600
 while time.time() < deadline:
@@ -117,6 +151,7 @@ print("files:", os.listdir(s["export_dir"]) if s.get("export_dir") else None)
 print("posts:", [(x["account_id"], round((x["publish_at"] - time.time()) / 60), x["title"]) for x in db.q("SELECT * FROM posts")])
 
 problems = []
+if state["requests"] != ["StartRecord", "StopRecord"]: problems.append(f"expected StartRecord then StopRecord, got {state['requests']}")
 if s["state"] != "done": problems.append(f"session ended {s['state']}: {s['message']}")
 if s["live"] != "running": problems.append(f"live transcription didn't run ({s['live']})")
 if not p or p["stage"] != "complete": problems.append("project didn't complete")

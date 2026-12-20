@@ -53,6 +53,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "obs_enabled": False,
     "obs_host": "127.0.0.1",
     "obs_port": 4455,
+    "obs_follow_stream": True,         # going live starts an OBS recording to clip; ending the stream stops it
     "obs_auto": True,                  # make a project from every recording
     "obs_live": True,                  # transcribe while OBS records
     "obs_language": "auto",

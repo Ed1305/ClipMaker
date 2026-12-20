@@ -50,4 +50,4 @@ export interface ObsSession {
   live: "waiting" | "running" | "off" | "unreadable" | "split"; state: "recording" | "finishing" | "processing" | "saving" | "done" | "failed";
   message: string; project_id: string | null; export_dir: string | null; posts: number; translating: boolean;
 }
-export interface ObsStatus { enabled: boolean; state: "off" | "connecting" | "connected" | "error"; error: string; obs_version: string; recording: boolean; session: ObsSession | null; history: ObsSession[] }
+export interface ObsStatus { enabled: boolean; state: "off" | "connecting" | "connected" | "error"; error: string; obs_version: string; recording: boolean; streaming: boolean; auto_recording: boolean; session: ObsSession | null; history: ObsSession[] }

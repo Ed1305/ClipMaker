@@ -1,13 +1,14 @@
 """Live link to OBS Studio through obs-websocket (built into OBS 28 and later).
 
-While OBS records, ClipMaker transcribes the recording as it grows (when the file format allows it),
+When the live stream starts, ClipMaker asks OBS to record alongside it (setting obs_follow_stream) and
+stops that recording when the stream ends; a recording you start yourself is followed too. While OBS records, ClipMaker transcribes the recording as it grows (when the file format allows it),
 so when the recording stops only the last minute or two is left to transcribe. Then it makes a project
 from the recording, clips it with the chosen recipe, saves the clips to a folder and, if turned on,
 schedules the best ones to post after the service with the normal posting queue.
 
 "Sermon start" / "Sermon end" marks (buttons in the app, or Ctrl+Alt+S / Ctrl+Alt+E) limit clipping to
-the preaching. Nothing here touches OBS's own settings: ClipMaker only listens and asks for the
-recording status."""
+the preaching. Nothing here changes OBS's settings: ClipMaker listens, asks for the recording and stream
+status, and starts/stops a recording only to follow the live stream."""
 from __future__ import annotations
 
 import base64
@@ -470,6 +471,8 @@ class Link:
         self.error = ""
         self.obs_version = ""
         self.recording = False
+        self.streaming = False
+        self.we_record = False      # ClipMaker asked OBS to record because the live stream started
         self.session: Session | None = None
         self.history: list[dict] = []
         self.ws: WS | None = None
@@ -484,7 +487,8 @@ class Link:
     def status(self) -> dict:
         s = config.load_settings()
         return {"enabled": bool(s.get("obs_enabled")), "state": self.state, "error": self.error,
-                "obs_version": self.obs_version, "recording": self.recording,
+                "obs_version": self.obs_version, "recording": self.recording, "streaming": self.streaming,
+                "auto_recording": self.we_record,
                 "session": self.session.info() if self.session else None,
                 "history": self.history[:5]}
 
@@ -495,7 +499,7 @@ class Link:
 
     def mark(self, kind: str) -> dict:
         if not self.session or self.session.state != "recording":
-            raise ValueError("OBS isn't recording right now")
+            raise ValueError("ClipMaker isn't following a service right now (OBS isn't live or recording)")
         return self.session.mark(kind)
 
     def session_done(self, s: Session) -> None:
@@ -528,7 +532,7 @@ class Link:
         if not hello or hello.get("op") != 0:
             raise WSError("This doesn't look like obs-websocket (OBS 28 or later)")
         d = hello["d"]
-        ident = {"rpcVersion": 1, "eventSubscriptions": 1 << 6}  # Outputs events (recording)
+        ident = {"rpcVersion": 1, "eventSubscriptions": 1 << 6}  # Outputs events (stream + recording)
         if d.get("authentication"):
             pw = config.get_secret("obs_password") or ""
             if not pw:
@@ -573,6 +577,12 @@ class Link:
                 self._started(data.get("outputPath"), 0)
             elif state == "OBS_WEBSOCKET_OUTPUT_STOPPED":
                 self._stopped(data.get("outputPath"))
+        elif ev == "StreamStateChanged":
+            state = data.get("outputState")
+            if state == "OBS_WEBSOCKET_OUTPUT_STARTED":
+                self._stream_started()
+            elif state == "OBS_WEBSOCKET_OUTPUT_STOPPED":
+                self._stream_stopped()
         elif ev == "RecordFileChanged" and self.session:
             p = data.get("newOutputPath")
             if p and p not in self.session.paths:
@@ -587,6 +597,30 @@ class Link:
             time.sleep(1.5)  # let OBS create the file
             path = self._newest_recording(time.time() - elapsed_ms / 1000)
         self.session = Session(self, path, elapsed_ms)
+
+    # ------------------------------------------------------------ follow the live stream
+    def _stream_started(self) -> None:
+        """Going live: ask OBS to record alongside the stream so there is a file to clip. Only when
+        'Follow the live stream' is on and OBS isn't already recording."""
+        self.streaming = True
+        s = config.load_settings()
+        if not s.get("obs_follow_stream", True) or self.recording:
+            return
+        try:
+            self._request("StartRecord")
+            self.we_record = True
+        except WSError as e:
+            self.error = f"Couldn't start recording in OBS: {str(e)[:200]}"
+
+    def _stream_stopped(self) -> None:
+        """Stream ended: stop the recording ClipMaker started (never one you started yourself)."""
+        self.streaming = False
+        if self.we_record and self.recording:
+            try:
+                self._request("StopRecord")
+            except WSError as e:
+                self.error = f"Couldn't stop the recording in OBS: {str(e)[:200]}"
+        self.we_record = False
 
     def _stopped(self, path: str | None) -> None:
         self.recording = False
@@ -609,6 +643,15 @@ class Link:
                     self._started(None, int(st.get("outputDuration") or 0))
                     if self.session:
                         self.session.started_at = time.time() - int(st.get("outputDuration") or 0) / 1000
+                elif not self.recording:
+                    self.we_record = False
+                if self._request("GetStreamStatus").get("outputActive"):
+                    if not st.get("outputActive"):
+                        self._stream_started()  # ClipMaker (re)started while already live
+                    else:
+                        self.streaming = True
+                elif self.streaming:
+                    self._stream_stopped()  # the stream ended while we were disconnected
                 while True:
                     if self.kick.is_set() or not config.load_settings().get("obs_enabled"):
                         self.kick.clear()
@@ -627,6 +670,11 @@ class Link:
                             self._started(None, int(st.get("outputDuration") or 0))
                         elif not active and self.recording:
                             self._stopped(None)  # missed the event: the file path comes from the session
+                        live = bool(self._request("GetStreamStatus").get("outputActive"))
+                        if live and not self.streaming:
+                            self._stream_started()
+                        elif not live and self.streaming:
+                            self._stream_stopped()
             except (OSError, WSError, ValueError) as e:
                 self.state = "error"
                 self.error = _friendly(e)

@@ -81,10 +81,11 @@ export default function ObsPage() {
 
   const conn = !st ? null : !st.enabled ? ["Off", "text-ink-400"] : st.state === "connected" ? [`Connected · ${st.obs_version}`, "text-emerald-300"]
     : st.state === "error" ? [st.error, "text-red-300"] : ["Connecting to OBS…", "text-ink-300"];
+  const liveLine = st?.state === "connected" && st.streaming ? (st.recording ? (st.auto_recording ? "Live · recording alongside the stream for clips" : "Live · recording") : "Live · not recording") : "";
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 px-10 py-8 pb-24">
-      <PageHeader title="OBS live" sub="Clip the service straight from OBS: no upload. Clips are saved on this PC and can post after the service."
+      <PageHeader title="OBS live" sub="Clip the live service straight from OBS: no upload, nothing extra to press. Clips are saved on this PC and can post after the service."
         right={<Button variant="primary" disabled={!dirty} onClick={save}>Save changes</Button>} />
 
       <Section icon={<Plug className="h-5 w-5 text-accent" />} title="Connection">
@@ -96,13 +97,15 @@ export default function ObsPage() {
         </div>
         {conn && <div className="flex items-center gap-3 text-sm"><Circle className={cx("h-2.5 w-2.5 fill-current", conn[1])} /><span className={conn[1]}>{conn[0]}</span>
           {st?.enabled && <Button size="sm" variant="ghost" onClick={async () => { if (dirty) await save(); await api.obsReconnect(); }}>Reconnect</Button>}</div>}
+        {liveLine && <div className="flex items-center gap-2 text-sm text-red-300"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />{liveLine}</div>}
       </Section>
 
       {st?.session && <Section icon={<Radio className="h-5 w-5 text-red-400" />} title="This recording"><SessionCard s={st.session} live /></Section>}
 
-      <Section icon={<Mic className="h-5 w-5 text-accent" />} title="While OBS records">
-        <Toggle checked={!!s.obs_auto} onChange={set("obs_auto")} label="Make clips from every recording" hint="When you press Start Recording in OBS, ClipMaker follows along; when you stop, it clips the recording." />
-        <Toggle checked={!!s.obs_live} onChange={set("obs_live")} label="Transcribe during the service" hint="So the clips are ready a few minutes after you stop. Needs OBS's Recording Format set to MKV or Hybrid MP4 (plain MP4 can only be read once it's finished). ClipMaker runs below OBS in priority; turn this off if OBS still drops frames." />
+      <Section icon={<Mic className="h-5 w-5 text-accent" />} title="During the service">
+        <Toggle checked={!!s.obs_follow_stream} onChange={set("obs_follow_stream")} label="Follow the live stream" hint="When you click Start Streaming in OBS, ClipMaker asks OBS to record alongside the stream (the stream itself doesn't change). When you stop streaming, it stops that recording and makes the clips. Recordings go to OBS's recording folder." />
+        <Toggle checked={!!s.obs_auto} onChange={set("obs_auto")} label="Make clips from every recording" hint="Also clip recordings you start yourself with Start Recording." />
+        <Toggle checked={!!s.obs_live} onChange={set("obs_live")} label="Transcribe during the service" hint="So the clips are ready a few minutes after the stream ends. Needs OBS's Recording Format set to MKV or Hybrid MP4 (plain MP4 can only be read once it's finished). ClipMaker runs below OBS in priority; turn this off if OBS still drops frames." />
         <div className="grid grid-cols-3 gap-4">
           <Field label="Spoken language"><Select value={s.obs_language} onChange={set("obs_language")} options={LANGS} /></Field>
           <Field label="Recipe" hint="How clips are picked and styled"><Select value={s.obs_recipe_id} onChange={set("obs_recipe_id")} options={[["", "Default recipe (Church)"], ...recipes.map((r) => [r.id, r.name] as [string, string])]} /></Field>
