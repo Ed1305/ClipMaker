@@ -47,15 +47,19 @@ for translated videos, because translated words don't line up with the speech wo
    = **MKV** or **Hybrid MP4** (a plain MP4 can only be read once OBS finishes it), and leave
    **Automatically split file** off.
 3. In ClipMaker: **OBS live** → **Connect to OBS**, enter the port and password, **Save changes**.
-4. Press **Start Recording** in OBS as usual. ClipMaker transcribes while you record. Press
-   **Sermon starts now** / **Sermon ends now** (or **Ctrl+Alt+S** / **Ctrl+Alt+E**, which work while OBS is in
-   front) so worship and announcements aren't clipped.
-5. Press **Stop Recording**. ClipMaker makes a project, picks the clips, saves them into a dated folder
-   (default `Videos\ClickMaker\OBS`) and, if **Post after the service** is on, schedules the best ones on
-   the accounts you picked. They show in **Calendar**, where you can still change or delete them.
+4. Click **Start Streaming** in OBS as usual. With **Follow the live stream** on (the default), ClipMaker asks
+   OBS to record alongside the stream (the stream doesn't change) and transcribes while you're live. A
+   recording you start yourself with **Start Recording** is followed too. Press **Sermon starts now** /
+   **Sermon ends now** (or **Ctrl+Alt+S** / **Ctrl+Alt+E**, which work while OBS is in front) so worship and
+   announcements aren't clipped.
+5. Click **Stop Streaming**. ClipMaker stops the recording it started (never one you started yourself),
+   makes a project, picks the clips, saves them into a dated folder (default `Videos\ClickMaker\OBS`) and,
+   if **Post after the service** is on, schedules the best ones on the accounts you picked. They show in
+   **Calendar**, where you can still change or delete them.
 
-ClipMaker only listens to OBS and asks for the recording status; it never changes OBS settings or
-starts/stops recording. The app has to be open (or in the tray) during the service.
+ClipMaker never changes OBS settings. It only reads the stream and recording status, and starts/stops a
+recording to follow the live stream. Recordings stay in OBS's recording folder (about 1 to 4 GB an hour,
+depending on OBS's recording quality). The app has to be open (or in the tray) during the service.
 
 ### About UHD
 
