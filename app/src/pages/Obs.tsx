@@ -111,7 +111,7 @@ export default function ObsPage() {
           <Field label="Recipe" hint="How clips are picked and styled"><Select value={s.obs_recipe_id} onChange={set("obs_recipe_id")} options={[["", "Default recipe (Church)"], ...recipes.map((r) => [r.id, r.name] as [string, string])]} /></Field>
           <Field label="Brand kit"><Select value={s.obs_brand_kit_id} onChange={set("obs_brand_kit_id")} options={[["", "Default brand kit"], ...kits.map((k) => [k.id, k.name] as [string, string])]} /></Field>
         </div>
-        <p className="text-xs text-ink-400">Subtitles follow Settings → Transcription ({s.subtitle_language === "en" ? "English, translated if needed" : "same as spoken"}). Mark the sermon with the buttons above or Ctrl+Alt+S / Ctrl+Alt+E so worship and announcements aren't clipped.</p>
+        <p className="text-xs text-ink-400">The transcript follows Settings → Transcription ({s.subtitle_language === "en" ? "English, translated if needed" : "same as spoken"}). Mark the sermon with the buttons above or Ctrl+Alt+S / Ctrl+Alt+E so worship and announcements aren't clipped.</p>
       </Section>
 
       <Section icon={<FolderOpen className="h-5 w-5 text-accent" />} title="When the clips are ready">

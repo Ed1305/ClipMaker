@@ -44,7 +44,7 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-7xl px-10 py-8">
-      <PageHeader title="Home" sub="Drop a long video. ClickMaker finds the moments, reframes them vertical and captions them." />
+      <PageHeader title="Home" sub="Drop a long video. ClickMaker finds the moments, reframes them vertical in HD." />
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
         className={cx("relative mb-10 flex flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-14 transition-colors",
           drag ? "border-accent bg-accent/5" : "border-ink-700 bg-ink-900/50")}>

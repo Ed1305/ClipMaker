@@ -32,6 +32,15 @@ def output_size(aspect: str, quality: str, src_w: int, src_h: int, layout: str) 
     return bw, bh
 
 
+def _sharpen(upscale: float, fast: bool) -> str:
+    """A light unsharp mask after enlarging a crop (a 16:9 1080p video cropped vertical is ~608 px wide,
+    so it's enlarged about 1.8x to fill 1080x1920): takes the soft, smeared look off without halos."""
+    if fast or upscale < 1.15:
+        return ""
+    amt = 0.45 if upscale < 2.2 else 0.6
+    return f",unsharp=5:5:{amt}:5:5:0"
+
+
 def _rel(p: Path) -> str:
     """Path relative to DATA_DIR with forward slashes: no drive colon to escape in filter args."""
     return os.path.relpath(p, config.DATA_DIR).replace("\\", "/")
@@ -113,7 +122,7 @@ def render(*, src: str, src_w: int, src_h: int, src_fps: float, has_audio: bool,
         cmd_file = work_dir / f"crop_{quality}.cmd"
         cmd_file.write_text("\n".join(lines) + "\n", "utf-8")
         fg.append(f"[vc]sendcmd=f='{_rel(cmd_file)}',crop@cm=w={cw}:h={ch}:x={x0}:y={y0},"
-                  f"scale={tw}:{th}:flags=lanczos,setsar=1[vl]")
+                  f"scale={tw}:{th}:flags=lanczos{_sharpen(tw / cw, fast)},setsar=1[vl]")
     elif layout == "split":
         (ax, ay), (bx, by) = reframe.split_positions(samples)
         hh = _even(th / 2)
@@ -127,8 +136,9 @@ def render(*, src: str, src_w: int, src_h: int, src_fps: float, has_audio: bool,
             return int(x) // 2 * 2, int(y) // 2 * 2
 
         (x1, y1), (x2, y2) = box(ax, ay), box(bx, by)
-        fg.append(f"[vc]split[st][sb];[st]crop={cw}:{ch}:{x1}:{y1},scale={tw}:{hh}:flags=lanczos[tt];"
-                  f"[sb]crop={cw}:{ch}:{x2}:{y2},scale={tw}:{th - hh}:flags=lanczos[bb];"
+        sh = _sharpen(tw / cw, fast)
+        fg.append(f"[vc]split[st][sb];[st]crop={cw}:{ch}:{x1}:{y1},scale={tw}:{hh}:flags=lanczos{sh}[tt];"
+                  f"[sb]crop={cw}:{ch}:{x2}:{y2},scale={tw}:{th - hh}:flags=lanczos{sh}[bb];"
                   f"[tt][bb]vstack,setsar=1[vl]")
     else:  # fit: sharp video centred on a blurred fill of itself (blur done at quarter size)
         qw, qh = _even(tw / 4), _even(th / 4)
@@ -138,10 +148,12 @@ def render(*, src: str, src_w: int, src_h: int, src_fps: float, has_audio: bool,
                   f"[bg][fgv]overlay=(W-w)/2:(H-h)/2,setsar=1[vl]")
 
     vlast = "vl"
-    word_list = captions.map_words(words, ranges)
-    cap_on = toggles.get("captions", True) and brand["caption"].get("enabled", True)
+    # No subtitles are burned into clips (v1.0.5): the words are still used to pick the moments and for the
+    # optional .srt file next to an export, never drawn on the video. The hook banner is a title, not subtitles.
+    word_list: list = []
+    cap_on = False
     hook_on = toggles.get("hook", True) and brand["hook"].get("enabled", True)
-    if (cap_on and word_list) or (hook_on and hook_text):
+    if hook_on and hook_text:
         ass = work_dir / f"captions_{quality}.ass"
         ass.write_text(captions.build_ass(word_list, total_ms, tw, th, brand, hook_text, cap_on, hook_on), "utf-8")
         fonts = config.DATA_DIR / "fonts"

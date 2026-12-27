@@ -46,10 +46,17 @@ def _load_model(name: str, device: str):
             import os
             threads = max(1, (os.cpu_count() or 4) - 1)
             _model_cache.clear()  # keep only one model in RAM
+            kw = dict(device=device, compute_type="float16" if device == "cuda" else "int8",
+                      cpu_threads=threads, download_root=str(config.DATA_DIR / "models"))
             try:
-                _model_cache[key] = WhisperModel(
-                    name, device=device, compute_type="float16" if device == "cuda" else "int8",
-                    cpu_threads=threads, download_root=str(config.DATA_DIR / "models"))
+                # A model that's already on disk loads without asking Hugging Face first: that check could
+                # hang processing on a slow or blocked connection even though nothing needs downloading.
+                _model_cache[key] = WhisperModel(name, local_files_only=True, **kw)
+            except Exception:
+                _model_cache.pop(key, None)
+            try:
+                if key not in _model_cache:
+                    _model_cache[key] = WhisperModel(name, **kw)
             except Exception as e:
                 msg = str(e)
                 if any(k in msg.lower() for k in ("403", "connection", "resolve", "timed out", "huggingface", "offline")):
