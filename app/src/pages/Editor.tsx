@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Play, Save, RefreshCw, Download, Send, Undo2 } from "lucide-react";
 import { api, mediaUrl, waitJob } from "../api";
-import type { BrandKit, CaptionStyle, Clip, ClipEdit, Job, Project } from "../types";
+import type { BrandKit, Clip, ClipEdit, Job, Project } from "../types";
 import { Bar, Button, Field, Segmented, Select, Toggle, inputCls, cx, fmtDur, useToast } from "../ui";
 import ExportDialog from "../components/ExportDialog";
 import PostDialog from "../components/PostDialog";
@@ -33,7 +33,7 @@ export default function Editor() {
   const [history, setHistory] = useState<Set<number>[]>([]);
   const [edit, setEdit] = useState<ClipEdit>({});
   const [hook, setHook] = useState("");
-  const [tab, setTab] = useState("captions");
+  const [tab, setTab] = useState("hook");
   const [job, setJob] = useState<Job | null>(null);
   const [dirty, setDirty] = useState(false);
   const [exp, setExp] = useState(false);
@@ -63,8 +63,6 @@ export default function Editor() {
   const newDur = newRanges.reduce((a, [s, e]) => a + e - s, 0);
 
   if (!clip || !project || !kit) return <div className="p-10 text-ink-500">Loading editor…</div>;
-  const cap: CaptionStyle = { ...kit.kit.caption, ...(edit.caption || {}) };
-  const setCap = (patch: Partial<CaptionStyle>) => { setEdit((e) => ({ ...e, caption: { ...(e.caption || {}), ...patch } })); setDirty(true); };
   const setE = (patch: Partial<ClipEdit>) => { setEdit((e) => ({ ...e, ...patch })); setDirty(true); };
   const toggles = { ...(project.render.toggles || {}), ...(edit.toggles || {}) } as Record<string, boolean>;
 
@@ -157,31 +155,8 @@ export default function Editor() {
         </div>
 
         <div className="min-h-0 overflow-y-auto border-l border-ink-800 p-5">
-          <Segmented value={tab} onChange={setTab} options={[["captions", "Captions"], ["hook", "Hook"], ["layout", "Layout"]]} />
+          <Segmented value={tab} onChange={setTab} options={[["hook", "Hook"], ["layout", "Layout"]]} />
           <div className="mt-5 space-y-4">
-            {tab === "captions" && <>
-              <Toggle checked={toggles.captions !== false && cap.enabled} onChange={(v) => { setE({ toggles: { ...(edit.toggles || {}), captions: v } }); }} label="Show captions" />
-              <div className="grid grid-cols-3 gap-2">
-                {CAPTION_PRESETS.map((pr) => (
-                  <button key={pr.name} onClick={() => setCap(pr.style)} className="rounded-lg border border-ink-700 bg-ink-850 px-2 py-3 text-center hover:border-accent">
-                    <span style={{ color: pr.style.color, WebkitTextStroke: `3px ${pr.style.outline_color}`, paintOrder: "stroke fill", fontFamily: pr.style.font, fontWeight: 900 }} className="text-sm">{pr.name.toUpperCase()}</span>
-                    <span style={{ color: pr.style.highlight, fontFamily: pr.style.font, fontWeight: 900 }} className="block text-xs">word</span>
-                  </button>
-                ))}
-              </div>
-              <Field label="Font"><input value={cap.font} onChange={(e) => setCap({ font: e.target.value })} className={inputCls} list="fontlist" />
-                <datalist id="fontlist">{["Arial Black", "Impact", "Segoe UI Black", "Montserrat", "Bebas Neue", "Verdana", "Tahoma"].map((f) => <option key={f} value={f} />)}</datalist></Field>
-              <div className="grid grid-cols-3 gap-3">
-                <Field label="Text"><input type="color" value={cap.color} onChange={(e) => setCap({ color: e.target.value })} /></Field>
-                <Field label="Highlight"><input type="color" value={cap.highlight} onChange={(e) => setCap({ highlight: e.target.value })} /></Field>
-                <Field label="Outline"><input type="color" value={cap.outline_color} onChange={(e) => setCap({ outline_color: e.target.value })} /></Field>
-              </div>
-              <Field label={`Size ${cap.size}`}><input type="range" min={40} max={130} value={cap.size} onChange={(e) => setCap({ size: Number(e.target.value) })} className="w-full" /></Field>
-              <Field label={`Position ${Math.round(cap.position * 100)}% down`}><input type="range" min={20} max={90} value={Math.round(cap.position * 100)} onChange={(e) => setCap({ position: Number(e.target.value) / 100 })} className="w-full" /></Field>
-              <Field label="Words per line"><Select value={String(cap.words_per_line)} onChange={(v) => setCap({ words_per_line: Number(v) })} options={["1", "2", "3", "4", "5", "6"]} /></Field>
-              <Field label="Animation"><Select value={cap.highlight_mode} onChange={(v) => setCap({ highlight_mode: v })} options={[["word", "Highlight each word"], ["none", "Static lines"]]} /></Field>
-              <Toggle checked={cap.uppercase} onChange={(v) => setCap({ uppercase: v })} label="UPPERCASE" />
-            </>}
             {tab === "hook" && <>
               <Toggle checked={toggles.hook !== false} onChange={(v) => setE({ toggles: { ...(edit.toggles || {}), hook: v } })} label="Show hook title" hint={`For the first ${kit.kit.hook.seconds}s`} />
               <Field label="Hook text"><textarea value={hook} rows={3} maxLength={80} onChange={(e) => { setHook(e.target.value); setDirty(true); }} className={inputCls} /></Field>
@@ -210,11 +185,3 @@ export default function Editor() {
   );
 }
 
-const CAPTION_PRESETS: { name: string; style: Partial<CaptionStyle> }[] = [
-  { name: "Bold", style: { font: "Arial Black", color: "#FFFFFF", highlight: "#FFE14D", outline_color: "#000000", outline: 6, uppercase: true, highlight_mode: "word", words_per_line: 3 } },
-  { name: "Neon", style: { font: "Arial Black", color: "#FFFFFF", highlight: "#39FF88", outline_color: "#0A0A0A", outline: 7, uppercase: true, highlight_mode: "word", words_per_line: 2 } },
-  { name: "Fire", style: { font: "Impact", color: "#FFFFFF", highlight: "#FF5A36", outline_color: "#000000", outline: 6, uppercase: true, highlight_mode: "word", words_per_line: 3 } },
-  { name: "Clean", style: { font: "Segoe UI Black", color: "#FFFFFF", highlight: "#7CC4FF", outline_color: "#111111", outline: 4, uppercase: false, highlight_mode: "word", words_per_line: 4 } },
-  { name: "Pop", style: { font: "Arial Black", color: "#FFE14D", highlight: "#FF3DA5", outline_color: "#000000", outline: 7, uppercase: true, highlight_mode: "word", words_per_line: 1 } },
-  { name: "Simple", style: { font: "Verdana", color: "#FFFFFF", highlight: "#FFFFFF", outline_color: "#000000", outline: 4, uppercase: false, highlight_mode: "none", words_per_line: 6 } },
-];

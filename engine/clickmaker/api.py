@@ -299,7 +299,7 @@ def duplicate_clip(cid: str):
 
 class ExportIn(BaseModel):
     clip_ids: list[str]
-    quality: str = "uhd"
+    quality: str = "1080"
     out_dir: str | None = None
     srt: bool = False
     xml: bool = False

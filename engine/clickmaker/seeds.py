@@ -5,7 +5,7 @@ from . import db
 
 DEFAULT_BRAND = {
     "caption": {
-        "enabled": True, "font": "Arial Black", "size": 78, "color": "#FFFFFF",
+        "enabled": False, "font": "Arial Black", "size": 78, "color": "#FFFFFF",
         "highlight": "#FFE14D", "outline_color": "#000000", "outline": 6, "shadow": 2,
         "uppercase": True, "position": 0.70, "words_per_line": 3, "highlight_mode": "word",
     },
@@ -19,7 +19,7 @@ DEFAULT_BRAND = {
 
 LENGTHS = ["auto", "<30s", "30-60s", "60-90s", "90s-3m"]
 
-DEFAULT_TOGGLES = {"captions": True, "hook": True, "filler_removal": False,
+DEFAULT_TOGGLES = {"captions": False, "hook": True, "filler_removal": False,
                    "silence_removal": False, "reframe": True, "music": False}
 
 BUILTIN_RECIPES = [

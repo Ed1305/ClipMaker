@@ -380,7 +380,7 @@ class Session:
             (config.project_dir(pid) / "transcript.srt").write_text(captions.build_srt(words), "utf-8")
         self.project_id = pid
         self._set("processing", "Finding the best moments")
-        pipeline.start_process(pid)
+        pipeline.start_process(pid, lane="obs")
 
     def _after_processing(self, settings: dict) -> None:
         pid = self.project_id

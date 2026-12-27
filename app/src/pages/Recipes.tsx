@@ -38,7 +38,6 @@ export default function Recipes() {
             <Field label="Default prompt"><input value={r.clipping.prompt || ""} onChange={(e) => setR({ clipping: { ...r.clipping, prompt: e.target.value } })} className={inputCls} /></Field>
             <Field label="Aspect"><Segmented value={r.aspect} onChange={(v) => setR({ aspect: v })} options={[["9:16", "9:16"], ["1:1", "1:1"], ["16:9", "16:9"]]} /></Field>
             <div className="grid grid-cols-2 gap-x-8 divide-ink-800">
-              <Toggle checked={r.toggles.captions} onChange={setT("captions")} label="Captions" />
               <Toggle checked={r.toggles.hook} onChange={setT("hook")} label="Hook title" />
               <Toggle checked={r.toggles.reframe} onChange={setT("reframe")} label="Auto reframe" />
               <Toggle checked={r.toggles.filler_removal} onChange={setT("filler_removal")} label="Remove filler words" />

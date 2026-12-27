@@ -1,6 +1,6 @@
 # ClickMaker
 
-Windows desktop app that turns long videos into vertical, captioned, ranked shorts and posts them to
+Windows desktop app that turns long videos into vertical, HD, ranked shorts (no subtitles burned in) and posts them to
 YouTube Shorts, TikTok, Instagram Reels and Facebook Reels. Built clean-room from OpusClip's public
 docs (see `replica/`).
 
@@ -19,15 +19,15 @@ docs (see `replica/`).
 1. **Home** → drop a video or click **Choose video**. Files stay where they are; nothing is copied.
    Tested up to 60 min of 4K here. 10 h / 10 GB+ sources work the same way: the source is streamed and seeked, never loaded into memory.
 2. **Submit screen**: pick a recipe, optional prompt ("moments about faith and fear"), genre, clip length,
-   aspect, brand kit, captions/hook/reframe/filler/pause toggles. Already have subtitles? Use your SRT
+   aspect, brand kit, hook/reframe/filler/pause toggles. Already have a transcript? Use your SRT
    to skip transcription.
-3. **Get clips**. Stages: import → transcribe → find moments → track speakers → previews. Clips appear
-   as their previews finish. Cancel or Retry at any time; Retry resumes from the stage that stopped.
+3. **Get clips**. Stages: import → transcribe → find moments → track speakers → HD clips (1080×1920). Clips appear
+   as they finish; a 1080p export of an unchanged clip just copies that file. Cancel or Retry at any time; Retry resumes from the stage that stopped.
 4. **Results**: sorted by virality score (0–99, with Hook / Flow / Value / Trend and prompt match). Like,
    dislike (hides), grid/list, timeline order, multi-select, collections, **Re-prompt** (reuses the transcript).
 5. **Editor**: click words in the transcript to cut or keep them (jump cuts), shift-click to extend,
-   ±2s/±0.5s nudges, caption presets and styling, hook text, layout (Fill / Split / Fit), aspect, manual
-   framing, music. Save → re-renders the preview.
+   ±2s/±0.5s nudges, hook text, layout (Fill / Split / Fit), aspect, manual
+   framing, music. Save → re-renders the HD clip.
 6. **Export**: 1080p, **4K UHD (2160×3840)** or native, plus optional SRT and Premiere/DaVinci XML.
 7. **Post / schedule** from any clip; see everything in **Calendar**.
 

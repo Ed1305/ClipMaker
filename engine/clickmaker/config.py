@@ -71,7 +71,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "obs_post_gap_min": 120,           # then one every this many minutes
     "encoder": "auto",                 # auto | amf | nvenc | qsv | cpu
     "codec": "h264",                   # h264 | hevc
-    "export_quality": "uhd",           # 1080 | uhd | native
+    "export_quality": "1080",          # 1080 (HD, reuses the clip made while processing) | uhd | native
     "export_dir": str(Path.home() / "Videos" / "ClickMaker"),
     "loudnorm": True,
     "max_clips": 0,                    # 0 = auto from duration

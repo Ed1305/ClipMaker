@@ -34,7 +34,7 @@ export default function NewProject() {
   const [keywords, setKeywords] = useState("");
   const [useRange, setUseRange] = useState(false);
   const [range, setRange] = useState<[number, number]>([0, 0]);
-  const [toggles, setToggles] = useState<Toggles>({ captions: true, hook: true, filler_removal: false, silence_removal: false, reframe: true, music: false });
+  const [toggles, setToggles] = useState<Toggles>({ captions: false, hook: true, filler_removal: false, silence_removal: false, reframe: true, music: false });
   const [srt, setSrt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -150,11 +150,10 @@ export default function NewProject() {
             <Field label="Layout"><Select value={layout} onChange={setLayout} options={[["auto", "Auto (AI chooses per clip)"], ["fill", "Fill (follow speaker)"], ["split", "Split (two speakers)"], ["fit", "Fit (blurred background)"]]} /></Field>
             <Field label="Brand kit"><Select value={kitId} onChange={setKitId} options={kits.map((k) => [k.id, k.name] as [string, string])} /></Field>
             <Field label="Spoken language"><Select value={lang} onChange={setLang} options={LANGS} /></Field>
-            <Field label="Subtitles" hint={subs === "en" ? "Speech in another language is translated to English by Whisper. A mix (preacher and interpreter) works too." : undefined}>
+            <Field label="Transcript for picking clips" hint="Clips have no subtitles. The transcript is only used to find the best moments and write titles.">
               <Select value={subs} onChange={setSubs} options={[["en", "English (translated if needed)"], ["spoken", "Same as the spoken language"]]} />
             </Field>
             <div className="divide-y divide-ink-800">
-              <Toggle checked={toggles.captions} onChange={set("captions")} label="Animated captions" />
               <Toggle checked={toggles.hook} onChange={set("hook")} label="Hook title (first 3s)" />
               <Toggle checked={toggles.reframe} onChange={set("reframe")} label="Auto reframe" hint="Follows the speaker" />
               <Toggle checked={toggles.filler_removal} onChange={set("filler_removal")} label="Remove filler words" hint="um, uh, erm" />
@@ -162,7 +161,7 @@ export default function NewProject() {
               <Toggle checked={toggles.music} onChange={set("music")} label="Background music" hint="From your brand kit" />
             </div>
             <div className="flex items-center justify-between rounded-lg bg-ink-850 px-3 py-2 text-xs text-ink-400">
-              <span className="flex items-center gap-2"><FileText className="h-4 w-4" />{srt ? srt.split(/[\\/]/).pop() : "Have subtitles? Use your SRT"}</span>
+              <span className="flex items-center gap-2"><FileText className="h-4 w-4" />{srt ? srt.split(/[\\/]/).pop() : "Have a transcript? Use your SRT"}</span>
               <button className="text-accent hover:underline" onClick={async () => setSrt(srt ? null : (await window.cm?.pickFile([{ name: "Subtitles", extensions: ["srt"] }])) || null)}>{srt ? "Remove" : "Choose"}</button>
             </div>
           </section>

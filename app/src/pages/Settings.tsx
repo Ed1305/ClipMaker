@@ -61,7 +61,7 @@ export default function SettingsPage() {
 
       <Section icon={<Mic className="h-5 w-5 text-accent" />} title="Transcription">
         <Field label="Engine"><Segmented value={s.transcriber} onChange={set("transcriber")} options={[["local", "On this PC (Whisper)"], ["openai", "OpenAI cloud"]]} /></Field>
-        <Field label="Subtitle language" hint="English: speech in French or any other language is translated to English, and a mix of languages (preacher and interpreter) is handled piece by piece. You can still change this per video.">
+        <Field label="Transcript language" hint="Clips have no subtitles; the transcript is only used to pick the best moments and write titles. English: speech in French or any other language is translated to English. You can still change this per video.">
           <Segmented value={s.subtitle_language} onChange={set("subtitle_language")} options={[["en", "English"], ["spoken", "Same as spoken"]]} />
         </Field>
         {s.transcriber === "local" ? <div className="grid grid-cols-2 gap-4">

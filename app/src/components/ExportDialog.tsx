@@ -6,7 +6,7 @@ import { Bar, Button, Field, Modal, Segmented, Toggle, useToast } from "../ui";
 
 export default function ExportDialog({ clipIds, open, onClose }: { clipIds: string[]; open: boolean; onClose: () => void }) {
   const toast = useToast();
-  const [quality, setQuality] = useState("uhd");
+  const [quality, setQuality] = useState("1080");
   const [dir, setDir] = useState("");
   const [srt, setSrt] = useState(false);
   const [xml, setXml] = useState(false);
@@ -15,7 +15,7 @@ export default function ExportDialog({ clipIds, open, onClose }: { clipIds: stri
   useEffect(() => {
     if (!open) return;
     setJob(null);
-    api.settings().then((s) => { setDir(s.export_dir); setQuality(s.export_quality || "uhd"); });
+    api.settings().then((s) => { setDir(s.export_dir); setQuality(s.export_quality || "1080"); });
   }, [open]);
 
   async function go() {

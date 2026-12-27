@@ -17,16 +17,21 @@ class Lane:
     def __init__(self, name: str):
         self.name = name
         self.q: "queue.Queue[tuple[str, Callable]]" = queue.Queue()
+        self.current: str | None = None     # job id running now
+        self.waiting: list[str] = []        # job ids queued, oldest first
         self.t = threading.Thread(target=self._loop, name=f"lane-{name}", daemon=True)
         self.t.start()
 
     def _loop(self):
         while True:
             job_id, fn = self.q.get()
+            if job_id in self.waiting:
+                self.waiting.remove(job_id)
             ev = _cancels.setdefault(job_id, threading.Event())
             if ev.is_set():
                 set_job(job_id, status="cancelled")
                 continue
+            self.current = job_id
             set_job(job_id, status="running", progress=0.0)
             try:
                 result = fn(job_id, ev)
@@ -39,7 +44,17 @@ class Lane:
                     traceback.print_exc()
                     set_job(job_id, status="failed", error=str(e)[:2000])
             finally:
+                self.current = None
                 _cancels.pop(job_id, None)
+
+    def ahead_of(self, job_id: str) -> list[str]:
+        """Job ids that will run before job_id in this lane (the running one first)."""
+        ids = ([self.current] if self.current and self.current != job_id else [])
+        for j in list(self.waiting):
+            if j == job_id:
+                break
+            ids.append(j)
+        return ids
 
 
 def lane(name: str) -> Lane:
@@ -59,8 +74,19 @@ def submit(kind: str, ref_id: str, fn: Callable, lane_name: str) -> str:
                        "detail": "", "error": None, "result_json": None, "created_at": db.now(),
                        "updated_at": db.now()})
     _cancels[job_id] = threading.Event()
-    lane(lane_name).q.put((job_id, fn))
+    ln = lane(lane_name)
+    ln.waiting.append(job_id)
+    ln.q.put((job_id, fn))
     return job_id
+
+
+def ahead(lane_name: str, job_id: str) -> list[dict]:
+    """Jobs (rows) that run before job_id in its lane."""
+    ln = _lanes.get(lane_name)
+    if not ln:
+        return []
+    rows = [db.one("SELECT * FROM jobs WHERE id=?", [j]) for j in ln.ahead_of(job_id)]
+    return [r for r in rows if r]
 
 
 def cancel(job_id: str) -> bool:
