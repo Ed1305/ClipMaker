@@ -310,8 +310,12 @@ def export(b: ExportIn):
     if not b.clip_ids:
         raise HTTPException(400, "No clips selected")
     q = b.quality if b.quality in ("1080", "uhd", "native") else "1080"
-    return {"job_id": jobs.submit("export", ",".join(b.clip_ids)[:200], lambda jid, ev: pipeline.export_clips(
-        jid, ev, b.clip_ids, q, b.out_dir or "", b.srt, b.xml), "render")}
+    # Own lane: saving a clip never waits behind editor re-renders or an OBS service saving all its clips
+    jid = jobs.submit("export", ",".join(b.clip_ids)[:200], lambda jid, ev: pipeline.export_clips(
+        jid, ev, b.clip_ids, q, b.out_dir or "", b.srt, b.xml), "export")
+    if jobs.ahead("export", jid):
+        jobs.progress(jid, 0.0, "Waiting for the clips you saved before to finish")
+    return {"job_id": jid}
 
 
 @app.get("/jobs/{jid}")

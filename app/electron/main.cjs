@@ -87,6 +87,14 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: false },
   });
   win.once("ready-to-show", () => win.show());
+  // A video saved from a player menu comes from the engine's /media address, which has no file name:
+  // offer a proper .mp4 name in the Videos\ClickMaker folder instead of a file called "media".
+  win.webContents.session.on("will-download", (_e, item) => {
+    const name = item.getFilename() || "";
+    const file = /\.(mp4|mov|mkv|webm)$/i.test(name) ? name : `ClipMaker clip ${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.mp4`;
+    item.setSaveDialogOptions({ title: "Save clip", defaultPath: path.join(app.getPath("videos"), "ClickMaker", file),
+      filters: [{ name: "Video", extensions: ["mp4"] }] });
+  });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => {
     if (!url.startsWith("file://") && !url.startsWith("http://localhost:5173")) { e.preventDefault(); shell.openExternal(url); }

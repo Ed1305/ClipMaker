@@ -410,7 +410,7 @@ class Session:
             q = settings.get("obs_save_quality") or "1080"
             self._set("saving", f"Saving {len(ids_out)} clips")
             jid = jobs.submit("export", pid, lambda jid, ev: pipeline.export_clips(jid, ev, ids_out, q, out_dir,
-                                                                                    False, False), "render")
+                                                                                    False, False), "obs-save")
             while True:
                 time.sleep(3)
                 j = db.one("SELECT status, error, detail FROM jobs WHERE id=?", [jid])
