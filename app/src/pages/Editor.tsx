@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Play, Save, RefreshCw, Download, Send, Undo2 } from "lucide-react";
+import { ArrowLeft, Play, Save, RefreshCw, Download, SlidersHorizontal, Send, Undo2 } from "lucide-react";
+import { downloadClips } from "../download";
 import { api, mediaUrl, waitJob } from "../api";
 import type { BrandKit, Clip, ClipEdit, Job, Project } from "../types";
 import { Bar, Button, Field, Segmented, Select, Toggle, inputCls, cx, fmtDur, useToast } from "../ui";
@@ -117,14 +118,15 @@ export default function Editor() {
         <div className="flex gap-2">
           <Button disabled={!history.length} variant="ghost" onClick={() => { setKept(history[history.length - 1]); setHistory((h) => h.slice(0, -1)); }}><Undo2 className="h-4 w-4" />Undo</Button>
           <Button variant={dirty ? "primary" : "secondary"} loading={!!rendering} onClick={saveAndRender}>{dirty ? <><Save className="h-4 w-4" />Save & render preview</> : <><RefreshCw className="h-4 w-4" />Re-render</>}</Button>
-          <Button onClick={() => setExp(true)} disabled={dirty}><Download className="h-4 w-4" />Export</Button>
+          <Button onClick={() => downloadClips([clip.id], toast)} disabled={dirty}><Download className="h-4 w-4" />Download HD</Button>
+          <Button onClick={() => setExp(true)} disabled={dirty} title="Export options (4K, folder, XML)"><SlidersHorizontal className="h-4 w-4" /></Button>
           <Button onClick={() => setPost(true)} disabled={dirty}><Send className="h-4 w-4" />Post</Button>
         </div>
       </header>
       <div className="grid min-h-0 flex-1 grid-cols-[340px_1fr_360px]">
         <div className="border-r border-ink-800 p-5">
           <div className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-black">
-            {clip.preview_path && <video ref={video} key={clip.preview_path} src={mediaUrl(clip.preview_path)} controls className="h-full w-full object-contain" />}
+            {clip.preview_path && <video ref={video} key={clip.preview_path} src={mediaUrl(clip.preview_path)} controls controlsList="nodownload" className="h-full w-full object-contain" />}
             {rendering && <div className="absolute inset-0 grid place-items-center bg-black/70 px-8"><div className="w-full text-center text-sm text-ink-200">Rendering preview…<Bar value={job!.progress} className="mt-3" /></div></div>}
           </div>
           {dirty && <p className="mt-3 text-center text-xs text-amber-300">Unsaved changes. The preview updates after you save.</p>}

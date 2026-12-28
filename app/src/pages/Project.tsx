@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ThumbsUp, ThumbsDown, Pencil, Download, Send, ArrowLeft, LayoutGrid, List, CheckSquare, Wand2, X, Copy, FolderPlus, Loader2, RotateCcw, Ban, FileText, Check } from "lucide-react";
+import { ThumbsUp, ThumbsDown, Pencil, Download, SlidersHorizontal, Send, ArrowLeft, LayoutGrid, List, CheckSquare, Wand2, X, Copy, FolderPlus, Loader2, RotateCcw, Ban, FileText, Check } from "lucide-react";
 import { api, mediaUrl } from "../api";
 import type { Clip, Project, Collection } from "../types";
 import { Bar, Button, Empty, Field, Modal, ScoreBadge, Segmented, Select, inputCls, cx, fmtDur, usePoll, useToast } from "../ui";
 import ExportDialog from "../components/ExportDialog";
+import { downloadClips } from "../download";
 import PostDialog from "../components/PostDialog";
 import { LENGTHS } from "./NewProject";
 
@@ -98,7 +99,8 @@ export default function ProjectPage() {
               <span className="text-sm text-ink-400">{sel.length} selected</span>
               <Button size="sm" onClick={() => setSel(shown.map((c) => c.id))}>Select all</Button>
               <Button size="sm" disabled={!sel.length} onClick={() => setCollectFor(sel)}><FolderPlus className="h-4 w-4" />Collection</Button>
-              <Button size="sm" variant="primary" disabled={!sel.length} onClick={() => setExportIds(sel)}><Download className="h-4 w-4" />Export</Button>
+              <Button size="sm" variant="primary" disabled={!sel.length} onClick={() => downloadClips(sel, toast)}><Download className="h-4 w-4" />Download HD</Button>
+              <Button size="sm" disabled={!sel.length} onClick={() => setExportIds(sel)}><SlidersHorizontal className="h-4 w-4" />Export options</Button>
               <Button size="sm" variant="ghost" onClick={() => { setSelecting(false); setSel([]); }}><X className="h-4 w-4" /></Button>
             </> : <Button size="sm" onClick={() => setSelecting(true)}><CheckSquare className="h-4 w-4" />Select</Button>}
           </div>
@@ -114,11 +116,11 @@ export default function ProjectPage() {
           <ClipCard key={c.id} c={c} n={i + 1} list={view === "list"} selecting={selecting} selected={sel.includes(c.id)}
             onSelect={() => setSel((s) => s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id])}
             onOpen={() => selecting ? setSel((s) => s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]) : setOpen(c)}
-            onReact={(r) => react(c, r)} onEdit={() => nav(`/edit/${c.id}`)} onExport={() => setExportIds([c.id])} onPost={() => setPostClip(c)} />
+            onReact={(r) => react(c, r)} onEdit={() => nav(`/edit/${c.id}`)} onExport={() => setExportIds([c.id])} onDownload={() => downloadClips([c.id], toast)} onPost={() => setPostClip(c)} />
         ))}
       </div>
 
-      <ClipDrawer clip={open} onClose={() => setOpen(null)} onUpdate={update} onEdit={(c) => nav(`/edit/${c.id}`)} onExport={(c) => setExportIds([c.id])}
+      <ClipDrawer clip={open} onClose={() => setOpen(null)} onUpdate={update} onEdit={(c) => nav(`/edit/${c.id}`)} onExport={(c) => setExportIds([c.id])} onDownload={(c) => downloadClips([c.id], toast)}
         onPost={(c) => setPostClip(c)} onCollect={(c) => setCollectFor([c.id])} onNav={(d) => {
           const i = shown.findIndex((c) => c.id === open?.id);
           const n = shown[i + d]; if (n) setOpen(n);
@@ -132,9 +134,9 @@ export default function ProjectPage() {
   );
 }
 
-function ClipCard({ c, n, list, selecting, selected, onSelect, onOpen, onReact, onEdit, onExport, onPost }: {
+function ClipCard({ c, n, list, selecting, selected, onSelect, onOpen, onReact, onEdit, onExport, onDownload, onPost }: {
   c: Clip; n: number; list: boolean; selecting: boolean; selected: boolean; onSelect: () => void; onOpen: () => void;
-  onReact: (r: "liked" | "disliked") => void; onEdit: () => void; onExport: () => void; onPost: () => void;
+  onReact: (r: "liked" | "disliked") => void; onEdit: () => void; onExport: () => void; onDownload: () => void; onPost: () => void;
 }) {
   const vid = useRef<HTMLVideoElement>(null);
   const ready = c.preview_status === "done" || c.preview_status === "stale";
@@ -155,7 +157,8 @@ function ClipCard({ c, n, list, selecting, selected, onSelect, onOpen, onReact, 
       <IconBtn on={c.reaction === "disliked"} onClick={() => onReact("disliked")} title="Dislike (hides it)"><ThumbsDown className="h-4 w-4" /></IconBtn>
       <span className="flex-1" />
       <IconBtn onClick={onEdit} title="Edit"><Pencil className="h-4 w-4" /></IconBtn>
-      <IconBtn onClick={onExport} title="Export"><Download className="h-4 w-4" /></IconBtn>
+      <IconBtn onClick={onDownload} title="Download HD (1080×1920)"><Download className="h-4 w-4" /></IconBtn>
+      <IconBtn onClick={onExport} title="Export options (4K, folder, XML)"><SlidersHorizontal className="h-4 w-4" /></IconBtn>
       <IconBtn onClick={onPost} title="Post"><Send className="h-4 w-4" /></IconBtn>
     </div>
   );
@@ -184,8 +187,8 @@ function IconBtn({ children, onClick, title, on }: { children: React.ReactNode; 
   return <button title={title} onClick={(e) => { e.stopPropagation(); onClick(); }} className={cx("rounded-md p-2 transition-colors", on ? "text-accent" : "text-ink-400 hover:bg-ink-800 hover:text-white")}>{children}</button>;
 }
 
-function ClipDrawer({ clip, onClose, onUpdate, onEdit, onExport, onPost, onCollect, onNav }: {
-  clip: Clip | null; onClose: () => void; onUpdate: (c: Clip) => void; onEdit: (c: Clip) => void; onExport: (c: Clip) => void;
+function ClipDrawer({ clip, onClose, onUpdate, onEdit, onExport, onDownload, onPost, onCollect, onNav }: {
+  clip: Clip | null; onClose: () => void; onUpdate: (c: Clip) => void; onEdit: (c: Clip) => void; onExport: (c: Clip) => void; onDownload: (c: Clip) => void;
   onPost: (c: Clip) => void; onCollect: (c: Clip) => void; onNav: (d: number) => void;
 }) {
   const toast = useToast();
@@ -205,7 +208,7 @@ function ClipDrawer({ clip, onClose, onUpdate, onEdit, onExport, onPost, onColle
       <div className="flex h-full w-[860px] max-w-full gap-6 overflow-y-auto border-l border-ink-700 bg-ink-900 p-6">
         <div className="w-[300px] shrink-0">
           <div className="aspect-[9/16] overflow-hidden rounded-2xl bg-black">
-            {clip.preview_path && <video key={clip.preview_path} src={mediaUrl(clip.preview_path)} controls autoPlay className="h-full w-full object-contain" />}
+            {clip.preview_path && <video key={clip.preview_path} src={mediaUrl(clip.preview_path)} controls controlsList="nodownload" autoPlay className="h-full w-full object-contain" />}
           </div>
           <div className="mt-3 flex justify-between"><Button size="sm" variant="ghost" onClick={() => onNav(-1)}>← Prev</Button><Button size="sm" variant="ghost" onClick={() => onNav(1)}>Next →</Button></div>
         </div>
@@ -225,8 +228,9 @@ function ClipDrawer({ clip, onClose, onUpdate, onEdit, onExport, onPost, onColle
           <div className="grid grid-cols-2 gap-2 border-t border-ink-800 pt-5">
             <Button onClick={() => onEdit(clip)}><Pencil className="h-4 w-4" />Edit clip</Button>
             <Button onClick={() => onCollect(clip)}><FolderPlus className="h-4 w-4" />Add to collection</Button>
-            <Button onClick={() => onExport(clip)}><Download className="h-4 w-4" />Export</Button>
-            <Button variant="primary" onClick={() => onPost(clip)}><Send className="h-4 w-4" />Post / schedule</Button>
+            <Button variant="primary" onClick={() => onDownload(clip)}><Download className="h-4 w-4" />Download HD</Button>
+            <Button onClick={() => onPost(clip)}><Send className="h-4 w-4" />Post / schedule</Button>
+            <Button onClick={() => onExport(clip)}><SlidersHorizontal className="h-4 w-4" />Export options</Button>
           </div>
         </div>
       </div>
